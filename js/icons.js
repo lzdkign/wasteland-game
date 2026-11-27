@@ -12,6 +12,9 @@ export function picto(c, name, x, y, s, col = '#161616') {
     case 'moon': c.beginPath(); c.arc(0, 0, 70, 0, 7); c.fill(); c.save(); c.globalCompositeOperation = 'destination-out'; c.beginPath(); c.arc(32, -22, 62, 0, 7); c.fill(); c.restore(); for (const [x, y, r] of [[45, 40, 9], [70, -60, 6], [10, -75, 5]]) circ(x, y, r); break;
     case 'door': c.lineWidth = 12; c.strokeRect(-50, -85, 100, 170); P([[-38, -75], [30, -60], [30, 85], [-38, 75]]); c.fillStyle = '#f4d21b'; circ(16, 10, 8); break;
     case 'feet': for (const [x, y, r] of [[-30, 30, 0], [30, -30, 0]]) { c.beginPath(); c.ellipse(x, y + 10, 18, 30, 0, 0, 7); c.fill(); for (let k = 0; k < 4; k++) circ(x - 15 + k * 10, y - 28 - (k === 0 || k === 3 ? 0 : 5), 6); } break;
+    case 'ring': c.lineWidth = 30; c.beginPath(); c.arc(0, 0, 62, 0, 7); c.stroke(); break;
+    case 'triangle': P([[0, -78], [82, 66], [-82, 66]]); break;
+    case 'heart': c.beginPath(); c.moveTo(0, 78); c.bezierCurveTo(-110, 5, -80, -85, 0, -38); c.bezierCurveTo(80, -85, 110, 5, 0, 78); c.fill(); break;
     case 'hanger': c.lineWidth = 12; c.beginPath(); c.arc(0, -52, 16, Math.PI, Math.PI * 2.4); c.lineTo(0, -22); c.lineTo(-90, 40); c.lineTo(90, 40); c.lineTo(0, -22); c.stroke(); break;
     case 'cross': c.fillRect(-22, -75, 44, 150); c.fillRect(-75, -22, 150, 44); break;
     case 'map': c.lineWidth = 9; P([[-85, -55], [-30, -75], [30, -55], [85, -75], [85, 60], [30, 80], [-30, 60], [-85, 80]]); c.strokeStyle = '#f4d21b'; c.beginPath(); c.moveTo(-30, -75); c.lineTo(-30, 60); c.moveTo(30, -55); c.lineTo(30, 80); c.stroke(); break;

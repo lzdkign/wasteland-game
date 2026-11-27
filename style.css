@@ -164,3 +164,30 @@ body.deep #huntbar { display: none !important; }
 body.deep #deephome { display: block; } body.deep #deepmeter { display: flex; }
 @media (max-height: 500px) { #score { top: calc(96px + var(--safe-t)); height: 40px; font-size: 20px; } #score img { width: 32px; height: 32px; } #deepmeter { left: calc(84px + var(--safe-l)); top: calc(16px + var(--safe-t)); } #deepmeter .bar { width: 90px; } #deephome { width: 70px; height: 70px; top: calc(84px + var(--safe-t)); } }
 @media (orientation: portrait) { #score { top: calc(176px + var(--safe-t)); } #deepmeter { left: calc(12px + var(--safe-l)); top: calc(236px + var(--safe-t)); } }
+
+/* ---- Bunker Buttons (games/bunker.js) ---- */
+#bunkerov { position: fixed; inset: 0; z-index: 11; display: none; align-items: center; justify-content: center; padding: calc(88px + var(--safe-t)) 10px calc(8px + var(--safe-b)); box-sizing: border-box; background: radial-gradient(ellipse at 50% 45%, rgba(40,34,26,.55), rgba(8,7,5,.92)); touch-action: none; }
+#bunkerov.on { display: flex; }
+#bunkerov .bk-panel { position: relative; width: min(86vw, calc(100vh - 104px - var(--safe-t) - var(--safe-b)), 560px); padding: 2.6vh 3vh 3.4vh; border-radius: 22px; background-size: cover; box-shadow: inset 0 0 0 4px #2a2d2b, inset 0 0 40px rgba(0,0,0,.65), 0 18px 40px rgba(0,0,0,.7); border: 3px solid #7a7c76; }
+#bunkerov .bolt { position: absolute; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #c9c9c2, #5e605b 60%, #2f312e); box-shadow: 0 1px 2px #000; }
+#bunkerov .b1 { left: 10px; top: 10px; } #bunkerov .b2 { right: 10px; top: 10px; } #bunkerov .b3 { left: 10px; bottom: 10px; } #bunkerov .b4 { right: 10px; bottom: 10px; }
+#bunkerov .bk-top { display: flex; align-items: center; justify-content: space-between; gap: 2vh; margin-bottom: 2.2vh; }
+#bunkerov .bk-lamps { display: flex; gap: 1vh; }
+#bunkerov .bk-lamps i { width: 3.2vh; height: 3.2vh; min-width: 16px; min-height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #4a5a4a, #1d241d); box-shadow: inset 0 0 0 2px #111, 0 0 0 2px #6a6c66; transition: .3s; }
+#bunkerov .bk-lamps i.on { background: radial-gradient(circle at 35% 35%, #d8ffb8, #3fd84a 55%, #1a7a22); box-shadow: inset 0 0 0 2px #111, 0 0 0 2px #6a6c66, 0 0 14px #5cff5c; }
+#bunkerov .bk-grille { position: relative; flex: 1; max-width: 34%; height: 6vh; min-height: 30px; border-radius: 10px; background: repeating-linear-gradient(#1b1d1c 0 5px, #4c4f4c 5px 9px); box-shadow: inset 0 2px 6px #000, 0 0 0 3px #3a3d3a; }
+#bunkerov .bk-grille b { position: absolute; left: 50%; top: 50%; border: 4px solid #5ab8ff; border-color: #5ab8ff transparent transparent transparent; border-radius: 50%; transform: translate(-50%,-80%); opacity: 0; }
+#bunkerov .w1 { width: 140%; height: 220%; } #bunkerov .w2 { width: 180%; height: 300%; } #bunkerov .w3 { width: 220%; height: 380%; }
+#bunkerov.watch .bk-grille b { animation: bkwave 1s ease-out infinite; } #bunkerov.watch .w2 { animation-delay: .25s !important; } #bunkerov.watch .w3 { animation-delay: .5s !important; }
+@keyframes bkwave { 0% { opacity: 0; } 30% { opacity: .9; } 100% { opacity: 0; } }
+#bunkerov .bk-bulb { width: 5vh; height: 5vh; min-width: 26px; min-height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 3px #111, 0 0 0 3px #6a6c66; background: radial-gradient(circle at 35% 35%, #ffb8a8, #e8321e 55%, #6a1208); }
+#bunkerov .bk-bulb[data-c="green"] { background: radial-gradient(circle at 35% 35%, #d8ffb8, #3fd84a 55%, #1a7a22); box-shadow: inset 0 0 0 3px #111, 0 0 0 3px #6a6c66, 0 0 22px #5cff5c; }
+#bunkerov .bk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2.6vh; padding: 2vh; border-radius: 16px; background: rgba(20,22,21,.55); box-shadow: inset 0 3px 10px rgba(0,0,0,.8); }
+#bunkerov .bk-btn { aspect-ratio: 1.25; border-radius: 18px; padding: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at 40% 30%, color-mix(in srgb, var(--c) 70%, #fff), var(--c) 45%, color-mix(in srgb, var(--c) 55%, #000)); box-shadow: inset 0 -8px 0 rgba(0,0,0,.35), inset 0 3px 3px rgba(255,255,255,.35), 0 0 0 5px #2a2c2a, 0 0 0 7px #6b6d68, 0 8px 12px rgba(0,0,0,.6); filter: brightness(.62) saturate(.85); transition: filter .08s, transform .08s, box-shadow .08s; touch-action: none; }
+#bunkerov .bk-btn img { width: 46%; height: auto; filter: drop-shadow(0 2px 2px rgba(0,0,0,.4)); pointer-events: none; }
+#bunkerov .bk-btn.lit { filter: brightness(1.25) saturate(1.2); transform: translateY(3px); box-shadow: inset 0 -4px 0 rgba(0,0,0,.3), inset 0 3px 3px rgba(255,255,255,.5), 0 0 0 5px #2a2c2a, 0 0 0 7px #6b6d68, 0 0 34px 8px var(--c); }
+#bunkerov .bk-btn.nope { animation: bknope .45s; }
+@keyframes bknope { 25% { transform: translateX(-8px); } 50% { transform: translateX(8px); } 75% { transform: translateX(-5px); } }
+#bunkerov.watch .bk-btn { cursor: default; }
+@media (orientation: portrait) { #bunkerov .bk-panel { width: 92vw; } #bunkerov .bk-btn { aspect-ratio: 1; } }
+body:has(#bunkerov.on) #caption { z-index: 13; }

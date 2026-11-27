@@ -4,7 +4,7 @@ A small, extendable 3D wasteland adventure for kids, built like the Containment 
 
 Run locally:   cd wasteland-game && python3 -m http.server 8000   then open http://<computer-ip>:8000
                (must be served over http(s); opening index.html from disk will not load ES modules)
-Single file:   /workspace/wasteland-single/index.html = everything inlined (~17 MB). Rebuild: python3 tools/single.py
+Single file:   /workspace/wasteland-single/index.html = everything inlined (~24 MB). Rebuild: python3 tools/single.py
 
 Play:      joystick lower-left = walk · drag anywhere else = look (camera follows behind, GTA style)
            yellow hanger = suits (at the camp suit tent, the suit crate, or a changing closet) · yellow map = picture map, tap a picture to go there
@@ -29,8 +29,8 @@ Structure:
   js/main.js         game loop, zones/gates/crew, infection, game offers, map travel, test hooks (window.__game)
   js/world.js        terrain, sky, fog, grass, zone areas (RINGS: centre/radius/gate each), roads, collision     js/build.js  ruins, signs, fences, gates, tents, changing closets
   js/areas/*.js      one file per area (wasteland.js); list in js/areas/index.js
-  js/games/*.js      one file per mini-game; list in js/games/index.js. geiger.js is the full example;
-                     placeholder.js makes "coming soon" games (bunker, firefly, soup, radio) — swap one for a real file.
+  js/games/*.js      one file per mini-game; list in js/games/index.js. geiger.js and bunker.js (Simon-style panel) are full examples;
+                     placeholder.js makes "coming soon" games (firefly, soup, radio) — swap one for a real file.
   js/modes/*.js      modes that run alongside exploring (list in js/modes/index.js): hunt.js = scavenger hunt,
                      score.js = points counter, indoors.js = enterable buildings + indoor Level A crew, deep.js = the Dark Grass path
   js/interior.js     builds a building's rooms on demand (offices/storage or rusted labs, collectibles, guard spot)

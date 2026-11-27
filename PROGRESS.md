@@ -71,5 +71,18 @@ Published Nov 27 2026 ~11:45 AM CST: https://lzdkign.github.io/wasteland-game/ (
 (benches, broken equipment, flickering lights, kid-safe creepy). 5. Very deep dark-grass path that keeps going, darker/eerier, rewards deep in.
 Keep iPhone perf (LOD/fog/streaming).
 
+## v0.5 — Bunker Buttons mini-game (Nov 27, 2026)
+- js/games/bunker.js replaces the "coming soon" bunker (camp area, (-48,-28)). Concrete bunker with a rusty sliding door and a
+  real 4-button panel beside it (red star / blue ring / yellow triangle / green heart, red-green lamp), concept bf34.
+- Walk up -> George: "This is the old bunker! Its door is locked with a button panel..." + play button.
+- Play opens a big touch panel overlay (grimy steel plate, bolts, speaker grille with sound waves while it plays, 5 progress lamps,
+  red bulb = watch, green bulb = your turn). Simon-style: buttons light up with their own note (G-B-D-high G), the child repeats.
+  Rounds of 2, 3, 4, 4, 5 presses. No reading needed; every step is voiced (intro, your turn, good job x3, oops, hint, win, bye).
+- Kid-safe: a wrong press never ends the game — gentle "Oops! Watch again" and the same pattern replays (slower after 2 misses);
+  12 s idle -> hint + replay. Pointerdown buttons, ~90 px+ on an iPhone landscape, panel sized to clear the top bar.
+- Points into the star counter: +5 per round (first time), +25 for opening the door (first time) = 50; +10 per later win.
+- Win: celebration, door slides open with warm light inside (closes again after ~25 s). Walking away or the X button stops it.
+- Tests: tools/bunker.mjs (11 checks, real taps incl. a wrong press, all 5 rounds, points, door, replay + exit) + func/hunt/explore pass.
+
 ## NEXT
-Mini-games one at a time, each published separately: Bunker Buttons, Firefly Meadow, Feel-Better Soup, Radio Tower Echo.
+Mini-games one at a time, each published separately: Firefly Meadow, Feel-Better Soup, Radio Tower Echo (Bunker Buttons done in v0.5).
