@@ -47,3 +47,10 @@ Published Nov 27 2026 ~11:45 AM CST: https://lzdkign.github.io/wasteland-game/ (
   leave your current area by its gate -> closet of the item's area if your suit is too weak -> in through its gate -> item.
 - Firefly Meadow moved to (-80,80); suit crate moved to (-8,78). New/changed lines voiced (George; crew = Chris).
 - Tests: func.mjs adds closed-gate block, closets change+narrate, closet keeps better suit; hunt.mjs waypoints updated. All pass.
+- v0.3 published (commit dbdf957), live at https://lzdkign.github.io/wasteland-game/ ; screenshots in /workspace/wasteland-game-shots/.
+
+## NEXT (requested t22u, not started)
+1. Every building enterable with explorable interiors. 2. Score HUD + narrated point pickups (gas masks, oxygen tanks, Soviet GP-5 masks inside buildings).
+3. Level A crew inside buildings: "You can't be in here unless you're wearing Level A", block rooms otherwise. 4. Some buildings = rusted abandoned labs
+(benches, broken equipment, flickering lights, kid-safe creepy). 5. Very deep dark-grass path that keeps going, darker/eerier, rewards deep in.
+Keep iPhone perf (LOD/fog/streaming).
