@@ -29,8 +29,8 @@ Structure:
   js/main.js         game loop, zones/gates/crew, infection, game offers, map travel, test hooks (window.__game)
   js/world.js        terrain, sky, fog, grass, zone areas (RINGS: centre/radius/gate each), roads, collision     js/build.js  ruins, signs, fences, gates, tents, changing closets
   js/areas/*.js      one file per area (wasteland.js); list in js/areas/index.js
-  js/games/*.js      one file per mini-game; list in js/games/index.js. geiger.js and bunker.js (Simon-style panel) are full examples;
-                     placeholder.js makes "coming soon" games (firefly, soup, radio) — swap one for a real file.
+  js/games/*.js      one file per mini-game; list in js/games/index.js. geiger.js, bunker.js (Simon-style panel) and firefly.js (tap-to-catch) are full examples;
+                     placeholder.js makes "coming soon" games (soup, radio) — swap one for a real file.
   js/modes/*.js      modes that run alongside exploring (list in js/modes/index.js): hunt.js = scavenger hunt,
                      score.js = points counter, indoors.js = enterable buildings + indoor Level A crew, deep.js = the Dark Grass path
   js/interior.js     builds a building's rooms on demand (offices/storage or rusted labs, collectibles, guard spot)

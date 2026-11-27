@@ -26,7 +26,7 @@ export const Narrator = {
     a.play().catch(err => { console.warn('audio', err && err.message); this.prio = 0; });
     this.emit('change');
   },
-  busy() { return this.id && !this.el.paused && !this.el.ended; },
+  busy() { return this.id && !this.el.paused && !this.el.ended && !this.el.error; },
   replay() { if (this.last) this.play(this.last, { prio: 9 }); },
   stop() { this.el.pause(); this.queue.length = 0; this.prio = 0; this.id = null; this.emit('stop'); },
   on(fn) { this.listeners.add(fn); }, emit(ev) { for (const f of this.listeners) f(ev, this.id); },

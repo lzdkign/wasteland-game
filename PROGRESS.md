@@ -84,5 +84,23 @@ Keep iPhone perf (LOD/fog/streaming).
 - Win: celebration, door slides open with warm light inside (closes again after ~25 s). Walking away or the X button stops it.
 - Tests: tools/bunker.mjs (11 checks, real taps incl. a wrong press, all 5 rounds, points, door, replay + exit) + func/hunt/explore pass.
 
+## v0.6 — Firefly Meadow mini-game (Nov 27, 2026)
+- js/games/firefly.js replaces the "coming soon" meadow in the far west (-80,80). Concept a79d: rusty yellow radiation signs
+  (4, canvas trefoil + rust), a glass jar on a rock, a butterfly net leaning on it, fireflies drifting over the tall dry grass.
+- Walk up -> George: "This is Firefly Meadow! When the sun goes down, the fireflies come out to play..." + play button.
+- Play: the light fades to dusk (sun/sky/grass dim, warm fog, crickets), the explorer holds the net, 9 glowing fireflies blink
+  and wander around him. Catch one by tapping its glow on screen (forgiving ~72 px+ radius) or by walking close and tapping
+  the big net button. Each catch: net swing + swish, the light flies into the jar picture (top right, 10 dots + number),
+  rising chime, George counts out loud ("One!" ... "Five! Your jar is half full!" ... "Nine! Just one more!").
+- Forgiving: no fail state, no timer. 3 missed taps -> "Almost! Tap right on a glowing light." and a firefly floats right in
+  front of you with a pulsing ring; 11 s without a catch -> "Here comes a firefly!" hint, same helper.
+- Stars: +2 per firefly (first time) + 20 for a full jar (first time) = 40; +5 per later full jar.
+- Win (10): celebration, George's win line, the jar lid opens and the fireflies spiral up and fly free (kid-safe ending),
+  daylight returns. X button or walking 30 m away stops it ("Bye bye, fireflies!").
+- Engine: Narrator.busy() now false when a clip failed to load (so a missing clip can't stall a queue).
+- Tests: tools/firefly.mjs (13 checks, real taps on fireflies, misses, net button, idle hint, win, stars, release, exit).
+- PENDING before publish: George's 18 new/changed clips (ff_*, game_firefly) need `python3 tools/tts.py` — ELEVENLABS_API_KEY
+  was lost when the box restarted. Then rebuild single, commit audio, push.
+
 ## NEXT
-Mini-games one at a time, each published separately: Firefly Meadow, Feel-Better Soup, Radio Tower Echo (Bunker Buttons done in v0.5).
+Mini-games one at a time, each published separately: Feel-Better Soup, Radio Tower Echo (Bunker Buttons v0.5, Firefly Meadow v0.6 done).
