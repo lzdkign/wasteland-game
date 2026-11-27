@@ -18,24 +18,27 @@ function place(g, x, y, z, rx = 0, ry = 0, rz = 0, s = 1) { const m = new THREE.
 // ---------- ruined building ----------
 // x,z centre, w (along x) d (along z), floors, ry rotation, tilt (rad), dmg 0..1
 export function ruin(scene, { x, z, w, d, floors, ry = 0, tilt = .06, dmg = .5, seed = 1 }) {
-  const R = rng(seed), H = floors * 3.1, T = .28, conc = [], bars = [], slabs = [];
+  const R = rng(seed), H = floors * 3.1, T = .28, conc = [], bars = [], slabs = []; let doorLocal = 0;
   const wall = (len, hgt, off, rotY, side) => {
     const s = new THREE.Shape(); const pts = [[-len / 2, 0], [len / 2, 0]];
     // broken top edge: one end collapses more
     const collapse = R() < dmg ? (R() < .5 ? 1 : -1) : 0, steps = Math.max(4, Math.round(len / 1.2));
+    const nW0 = Math.max(1, Math.floor((len - 1.2) / 2.6)), doorX = -len / 2 + (Math.floor(nW0 / 2) + .5) * len / nW0;
     for (let i = steps; i >= 0; i--) {
       const u = i / steps, xx = -len / 2 + u * len; let y = hgt - R() * 1.1 * dmg - (R() < .25 * dmg ? R() * 2.5 : 0);
       if (collapse) { const k = collapse > 0 ? u : 1 - u; y -= Math.pow(k, 2) * hgt * (.35 + .4 * dmg); }
-      pts.push([xx, Math.max(.6, y)]);
+      pts.push([xx, Math.max(side === 0 && Math.abs(xx - doorX) < 1.6 ? 3.0 : .6, y)]);
     }
+    if (side === 0) doorLocal = doorX;
     s.moveTo(...pts[0]); for (const p of pts.slice(1)) s.lineTo(...p); s.closePath();
     // windows per floor, skipping ones above the broken edge
     const nWin = Math.max(1, Math.floor((len - 1.2) / 2.6));
     for (let f = 0; f < floors; f++) for (let i = 0; i < nWin; i++) {
       const cx = -len / 2 + (i + .5) * len / nWin, y0 = f * 3.1 + .95, wW = 1.15, wH = 1.45;
       const edge = pts.slice(2).reduce((m, p) => Math.abs(p[0] - cx) < 1.3 ? Math.min(m, p[1]) : m, 1e9);
-      if (y0 + wH > edge - .35) continue;
-      if (f === 0 && side === 0 && i === Math.floor(nWin / 2)) { const h = new THREE.Path(); h.moveTo(cx - .7, .05); h.lineTo(cx + .7, .05); h.lineTo(cx + .7, 2.3); h.lineTo(cx - .7, 2.3); s.holes.push(h); continue; }
+      const isDoor = f === 0 && side === 0 && i === Math.floor(nWin / 2);
+      if (!isDoor && y0 + wH > edge - .35) continue;
+      if (isDoor) { const h = new THREE.Path(); h.moveTo(cx - .7, .05); h.lineTo(cx + .7, .05); h.lineTo(cx + .7, 2.3); h.lineTo(cx - .7, 2.3); s.holes.push(h); continue; }
       const h = new THREE.Path(); const j = () => (R() - .5) * .12 * dmg;
       h.moveTo(cx - wW / 2 + j(), y0 + j()); h.lineTo(cx + wW / 2 + j(), y0 + j()); h.lineTo(cx + wW / 2 + j(), y0 + wH + j()); h.lineTo(cx - wW / 2 + j(), y0 + wH + j()); s.holes.push(h);
     }
@@ -56,6 +59,7 @@ export function ruin(scene, { x, z, w, d, floors, ry = 0, tilt = .06, dmg = .5, 
   const rub = Math.round(10 + dmg * 22);
   for (let i = 0; i < rub; i++) {
     const a = R() * 6.28, rr = (R() < .5 ? R() * .45 : .5 + R() * .4), px = Math.cos(a) * (w / 2 + 1.2) * rr * 1.4, pz = Math.sin(a) * (d / 2 + 1.2) * rr * 1.4;
+    if (Math.abs(px - doorLocal) < 1.6 && pz > d / 2 - 1) continue;
     const g = new THREE.DodecahedronGeometry(.25 + R() * .7 * (.5 + dmg), 0); g.scale(1, .45 + R() * .35, 1 + R() * .5);
     place(g, px, .05, pz, R(), R() * 6, R()); conc.push(clean(g));
   }
@@ -68,11 +72,14 @@ export function ruin(scene, { x, z, w, d, floors, ry = 0, tilt = .06, dmg = .5, 
   grp.position.set(x, heightAt(x, z) - .35 - Math.abs(tilt) * Math.max(w, d) * .25, z);
   scene.add(grp);
   world.colliders.push({ type: 'b', x, z, hw: w / 2 + .15, hd: d / 2 + .15, c: Math.cos(ry), s: Math.sin(ry), tall: true });
+  // dark doorway: every building can be entered (see modes/indoors.js)
+  const dk = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.25), new THREE.MeshBasicMaterial({ color: 0x0e0d0b })); dk.position.set(doorLocal, 1.15, d / 2 - .25); grp.add(dk);
+  grp.userData.doorX = doorLocal;
   return grp;
 }
 
 // ---------- radiation warning signs (merged into two meshes) ----------
-function signTexture(kind) {
+export function signTexture(kind) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 256; const x = cv.getContext('2d');
   x.fillStyle = '#5d5a52'; x.fillRect(0, 0, 256, 256);
   if (kind === 'tri') { x.fillStyle = '#e2b51c'; x.beginPath(); x.moveTo(128, 14); x.lineTo(246, 236); x.lineTo(10, 236); x.closePath(); x.fill(); x.lineWidth = 12; x.strokeStyle = '#111'; x.stroke(); }
@@ -168,8 +175,9 @@ export function gate(scene, ring) {
 
 // ---------- road ----------
 export function road(scene) {
-  const W = 5.4, pos = [], uv = [], idx = [];
-  for (const L of ROADS) {
+  const W = 5.4;
+  ROADS.forEach((L, ri) => {
+    const pos = [], uv = [], idx = [];
     const pts = []; for (let i = 1; i < L.length; i++) { const [ax, az] = L[i - 1], [bx, bz] = L[i], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 1.5)); for (let k = i === 1 ? 0 : 1; k <= n; k++) pts.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]); }
     let v = 0; const base = pos.length / 3;
     pts.forEach(([x, z], i) => {
@@ -178,9 +186,11 @@ export function road(scene) {
       for (const s of [-1, 1]) { const X = x + s * W / 2 * nx, Z = z + s * W / 2 * nz; pos.push(X, heightAt(X, Z) + .04, Z); uv.push(s < 0 ? 0 : 1, v); }
       if (i) { const b = base + (i - 1) * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
     });
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, M.concrete2(0x77736c)); m.receiveShadow = true; m.material.side = THREE.DoubleSide; scene.add(m);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    // each road draws slightly above the one before (polygon offset) so the junctions don't flicker
+    const mat = M.concrete2(0x77736c).clone(); mat.polygonOffset = true; mat.polygonOffsetFactor = -1 - ri * 2; mat.polygonOffsetUnits = -2 - ri * 4;
+    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.renderOrder = ri; scene.add(m);
+  });
 }
 
 // ---------- camp ----------

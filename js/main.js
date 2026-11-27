@@ -33,7 +33,7 @@ addEventListener('resize', resize); addEventListener('orientationchange', () => 
 
 const controls = new Controls(camera, canvas, $('#stick'), $('#stick-knob'));
 Narrator.init(); Narrator.on((ev, id) => { if (ev === 'change') UI.caption(id); if (ev === 'ended' || ev === 'stop') UI.caption(null); });
-const save = Object.assign({ write() { try { localStorage.setItem('wasteland.v1', JSON.stringify({ stars: this.stars, suit: this.suit, hunt: this.hunt })); } catch (e) { } } }, (() => { try { return JSON.parse(localStorage.getItem('wasteland.v1')) || {}; } catch (e) { return {}; } })());
+const save = Object.assign({ write() { try { localStorage.setItem('wasteland.v1', JSON.stringify({ stars: this.stars, suit: this.suit, hunt: this.hunt, pts: this.pts })); } catch (e) { } } }, (() => { try { return JSON.parse(localStorage.getItem('wasteland.v1')) || {}; } catch (e) { return {}; } })());
 
 let hero, area, grass, light, gates = [], crews = [], infected = [], thumbs = {}, activeGame = null, started = false;
 const S = { zone: 'safe', saidZone: {}, warned: {}, okSaid: {}, near: {}, infected: false, exposure: 0, remind: 0, zombieSaid: -1e9, safeSaid: -1e9, depth: 0, t: 0, nearWard: false };
@@ -45,7 +45,19 @@ const ctx = {
   makeCrew: (o) => crews.push(new Crew(scene, o)),
   get started() { return started; }, get activeGame() { return activeGame; }, get area() { return area; }, get overlay() { return overlayOpen(); },
   travel: (x, z) => api.travel(x, z),
+  get camera() { return camera; }, controls, get light() { return light; }, get grass() { return grass; }, get thumbs() { return thumbs; }, S, get api() { return api; },
+  // realms: 'world' (open wasteland) or a mode's own place far away (building interiors, the deep dark grass)
+  realm: 'world', realmOwner: null,
+  setOutdoors(v) {
+    if (!v && !realmHidden) {
+      realmHidden = { list: [], bg: scene.background };
+      const keep = new Set([hero.fig.root, light.sun.target, ...grass.tiles.map(t => t.im)]);
+      for (const o of scene.children) if (o.visible && !o.isLight && !keep.has(o) && !o.userData.keep) { o.visible = false; realmHidden.list.push(o); }
+    } else if (v && realmHidden) { realmHidden.list.forEach(o => o.visible = true); scene.background = realmHidden.bg; realmHidden = null; }
+  },
+  place(x, z, heading) { hero.place(x, z, heading); controls.snapBehind(heading); grass.update(0, hero.pos); controls.update(1, hero); updateSun(); },
 };
+let realmHidden = null;
 const overlayOpen = () => UI.wardrobeOpen() || $('#mapov').classList.contains('on') || MODES.some(m => m.isOpen && m.isOpen());
 
 async function build() {
@@ -83,6 +95,7 @@ async function build() {
 }
 
 function grassMask(x, z) {
+  if (x > 1000) return 0; if (x < -1000) return ctx.deepMask ? ctx.deepMask(x, z) : 0;
   if (roadDist(x, z) < 3.4) return 0;
   if (area && area.closets.some(c => Math.hypot(x - c.x, z - c.z) < 2.2)) return 0;
   const dc = Math.hypot(x - CAMP.x, z - CAMP.z); if (dc < 15) return .2;
@@ -136,6 +149,7 @@ const api = {
   // glide to a place; restricted places stop at the gate you still need a better suit for
   travel(x, z, what) {
     UI.closeMap(); let tx = x, tz = z, face = null;
+    if (ctx.realm !== 'world' && ctx.realmOwner) ctx.realmOwner.leaveRealm(true);
     
     for (const r of RINGS) if (inRing(r, x, z) && hero.level < r.level && !inRing(r, hero.pos.x, hero.pos.z)) { tx = r.gate[0] - 2; tz = r.gate[1] + 7; face = Math.PI; break; }
     // already inside a deeper ring and target outside: fine (walk-out is always allowed)
@@ -166,6 +180,7 @@ function loop() {
 }
 
 function zones(dt) {
+  if (ctx.realm !== 'world') { UI.bubble(false); return; }
   const p = hero.pos, z = zoneAt(p.x, p.z);
   // atmosphere: deeper = foggier, greener, darker, a low hum under the wind
   const dp = depthAt(p.x, p.z); S.depth += (dp - S.depth) * (1 - Math.exp(-dt * 1.2)); const k = S.depth;
@@ -198,7 +213,7 @@ function zones(dt) {
 
 // changing closets at the front of each area: walk inside and you change into the suit that area needs
 function closets(dt) {
-  if (!started || activeGame) return;
+  if (!started || activeGame || ctx.realm !== 'world') return;
   const p = hero.pos;
   for (const c of area.closets) {
     const din = Math.hypot(p.x - c.inside.x, p.z - c.inside.z);
@@ -215,6 +230,7 @@ function closets(dt) {
 }
 
 function people(dt) {
+  if (ctx.realm !== 'world') return;
   const p = hero.pos;
   for (const c of crews) { const d = c.pos.distanceTo(camera.position); c.fig.root.visible = d < 60; if (d < 60) c.update(dt, p); }
   let closest = 1e9;
@@ -263,5 +279,5 @@ window.__game = {
   teleport(x, z, h = 0) { hero.place(x, z, h); controls.snapBehind(h); grass.update(0, hero.pos); },
   wear: (id) => wear(id, true), start() { $('#enter').click(); },
   startGame(id) { const g = GAMES.find(g => g.id === id); if (g.start(ctx)) activeGame = g; return g; },
-  get active() { return activeGame; }, MODES, get hunt() { return MODES.find(m => m.id === 'hunt'); }, ctx, get info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, dpr: renderer.getPixelRatio() }; }, dig() { activeGame && activeGame.dig && activeGame.dig(ctx); },
+  get active() { return activeGame; }, MODES, get hunt() { return MODES.find(m => m.id === 'hunt'); }, get indoors() { return MODES.find(m => m.id === 'indoors'); }, get deep() { return MODES.find(m => m.id === 'deep'); }, ctx, get info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, dpr: renderer.getPixelRatio() }; }, dig() { activeGame && activeGame.dig && activeGame.dig(ctx); },
 };

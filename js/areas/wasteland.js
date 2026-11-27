@@ -1,7 +1,7 @@
 // Area: the open wasteland around the old reactor. Add new areas as their own file and list them in areas/index.js.
 import * as THREE from 'three';
 import { ruin, Signs, fences, gate, road, tent, pictoSign, prop, sandbags, rng, changingCloset } from '../build.js';
-import { heightAt, RINGS, CAMP, world, depthAt, roadDist, ringAt, inRing } from '../world.js';
+import { heightAt, RINGS, CAMP, world, depthAt, roadDist, ringAt, inRing, TRAIL } from '../world.js';
 import { M } from '../materials.js';
 
 // [x, z, w, d, floors, ry, tilt, damage] — open land (Level D) has a few tidy ruins; each area gets more broken.
@@ -18,11 +18,16 @@ const RUINS = [
 export function build(scene, ctx) {
   const R = rng(4242), signs = new Signs();
   road(scene);
-  for (const [x, z, w, d, f, ry, t, dmg] of RUINS) ruin(scene, { x, z, w, d, floors: f, ry, tilt: t, dmg, seed: Math.round(x * 13 + z * 7 + 1000) });
+  // every building can be entered: lab = old rusted laboratory, guard = Level A crew member blocks the back room
+  const META = { 1: { labRoom: 1 }, 2: { lab: 1 }, 3: { guard: 1 }, 4: { lab: 1, guard: 1 }, 6: { lab: 1 }, 7: { guard: 1 }, 8: { lab: 1, guard: 1 }, 9: { labRoom: 0 }, 10: { lab: 1 }, 11: { guard: 1 }, 12: { lab: 1 }, 13: { lab: 1, guard: 1 }, 15: { lab: 1, guard: 1 } };
+  const buildings = [];
+  const addB = (o, seed) => { const g = ruin(scene, { ...o, floors: o.floors, seed }); const i = buildings.length, dx = g.userData.doorX, c = Math.cos(o.ry), s = Math.sin(o.ry), at = (lx, lz) => ({ x: o.x + lx * c + lz * s, z: o.z - lx * s + lz * c });
+    buildings.push({ id: 'b' + i, seed, ...o, ...(META[i] || {}), door: at(dx, o.d / 2), trig: at(dx, o.d / 2 + .6), out: at(dx, o.d / 2 + 1.9), outHeading: o.ry }); };
+  for (const [x, z, w, d, f, ry, t, dmg] of RUINS) addB({ x, z, w, d, floors: f, ry, tilt: t, dmg }, Math.round(x * 13 + z * 7 + 1000));
   // the old reactor building + chimney: heart of the red area A
   const RA = RINGS.find(r => r.id === 'A');
-  ruin(scene, { x: RA.cx, z: RA.cz - 10, w: 18, d: 11, floors: 5, ry: .1, tilt: .05, dmg: .95, seed: 777 });
-  ruin(scene, { x: RA.cx - 13, z: RA.cz + 4, w: 7, d: 7, floors: 2, ry: .6, tilt: .2, dmg: .9, seed: 778 });
+  addB({ x: RA.cx, z: RA.cz - 10, w: 18, d: 11, floors: 5, ry: .1, tilt: .05, dmg: .95 }, 777);
+  addB({ x: RA.cx - 13, z: RA.cz + 4, w: 7, d: 7, floors: 2, ry: .6, tilt: .2, dmg: .9 }, 778);
   const SX = RA.cx + 12, SZ = RA.cz + 2;
   const stack = new THREE.Group(); stack.position.set(SX, heightAt(SX, SZ) - .5, SZ); stack.rotation.set(.12, 0, -.09); scene.add(stack);
   for (let i = 0; i < 6; i++) { const seg = new THREE.Mesh(new THREE.CylinderGeometry(1.7 - i * .14, 1.8 - i * .14, 4.2, 20, 1, true), i % 2 ? M.paint(0xa8372c, .8) : M.paint(0xcfc8bb, .85)); seg.position.y = 2.1 + i * 4.2; seg.castShadow = true; seg.material.side = THREE.DoubleSide; stack.add(seg); }
@@ -74,13 +79,14 @@ export function build(scene, ctx) {
     gates,
     spawn: { x: 1.5, z: 87, yaw: 0 },
     wardrobes: [{ x: 8.5, z: 92.5, r: 4.5 }, { x: -8, z: 78, r: 3.5 }, ...closets.map(c => ({ x: c.inside.x, z: c.inside.z, r: 2.6, closet: c }))],
-    closets,
+    closets, buildings,
     medic: { x: -12, z: 90.5, r: 4 },
     places: [ // map pictures
-      { id: 'camp', icon: 'tent', x: 1.5, z: 86, bg: '#f4d21b' },
-      { id: 'suits', icon: 'hanger', x: 6, z: 90, bg: '#f4d21b' },
-      { id: 'medic', icon: 'cross', x: -9.5, z: 89, bg: '#f2f0ea', ring: '#c9221b' },
-      { id: 'crate', icon: 'hanger', x: -6, z: 80.5, bg: '#f4d21b' },
+      { id: 'camp', icon: 'tent', x: 1.5, z: 86, mx: 0, mz: 110, bg: '#f4d21b' },
+      { id: 'suits', icon: 'hanger', x: 6, z: 90, mx: 21, mz: 98, bg: '#f4d21b' },
+      { id: 'medic', icon: 'cross', x: -9.5, z: 89, mx: -19, mz: 106, bg: '#f2f0ea', ring: '#c9221b' },
+      { id: 'crate', icon: 'hanger', x: -6, z: 80.5, mx: -15, mz: 80, bg: '#f4d21b' },
+      { id: 'deep', icon: 'moon', x: TRAIL.x - 3, z: TRAIL.z - 3, bg: '#2c3a5a', ring: '#161616' },
       ...closets.map(c => ({ id: 'closet' + c.ring.id, icon: 'hanger', x: c.front.x, z: c.front.z, bg: c.ring.color, closet: c })),
     ],
   };

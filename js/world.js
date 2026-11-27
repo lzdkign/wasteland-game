@@ -16,11 +16,13 @@ const DEPTH = { C: .38, B: .68, A: 1 };
 export const GATE_HALF = 3.2;      // half-width of each gate opening (m)
 export const WORLD_R = 122;        // walkable radius
 export const CAMP = { x: 0, z: 92 };
+export const TRAIL = { x: 84, z: 86 }; // Dark Grass trailhead arch at the far south-east edge
 export const ringAt = (x, z) => RINGS.find(r => Math.hypot(x - r.cx, z - r.cz) < r.r) || null;
 export const inRing = (r, x, z) => Math.hypot(x - r.cx, z - r.cz) < r.r;
 export function zoneAt(x, z) { const r = ringAt(x, z); return r ? { level: r.level, id: r.id, ring: r } : { level: 1, id: 'safe', ring: null }; }
 // 0 = calm open wasteland ... 1 = heart of the red area (drives fog, light, sound, grass, ground colour)
 export function depthAt(x, z) {
+  if (x > 1000 || x < -1000) return 0;
   let d = 0; for (const r of RINGS) { const k = r.r + 3 - Math.hypot(x - r.cx, z - r.cz); if (k > 0) d = Math.max(d, DEPTH[r.id] * THREE.MathUtils.smoothstep(k, 0, 10)); }
   return d;
 }
@@ -41,6 +43,7 @@ export function roadDist(x, z) {
 export const roadX = () => 0; // legacy
 
 export function heightAt(x, z) {
+  if (x > 1000 || x < -1000) return 0; // building interiors / deep dark grass live far away on flat ground
   let h = .55 * Math.sin(x * .031 + 1.3) * Math.cos(z * .027) + .32 * Math.sin(x * .071 + z * .053) + .14 * Math.sin(x * .17 - z * .13) + .06 * Math.sin(x * .41 + z * .37);
   const dc = Math.hypot(x - CAMP.x, z - CAMP.z); h *= THREE.MathUtils.smoothstep(dc, 14, 26);
   h *= .25 + .75 * THREE.MathUtils.smoothstep(roadDist(x, z), 3, 8);
@@ -81,7 +84,7 @@ export const world = {
       if (inside0 && d > ring.r - r) { const k = (ring.r - r) / d; p.x = ring.cx + dx * k; p.z = ring.cz + dz * k; }
       else if (!inside0 && d < ring.r + r) { const k = (ring.r + r) / d; p.x = ring.cx + dx * k; p.z = ring.cz + dz * k; }
     }
-    const d2 = Math.hypot(p.x, p.z); if (d2 > WORLD_R) { p.x *= WORLD_R / d2; p.z *= WORLD_R / d2; }
+    const d2 = Math.hypot(p.x, p.z); if (d2 > WORLD_R && Math.abs(p.x) < 1000) { p.x *= WORLD_R / d2; p.z *= WORLD_R / d2; }
   },
   // is the straight line a->b blocked by a building box (for the camera)?
   blocked(ax, az, bx, bz, y) {
@@ -170,7 +173,9 @@ export class Grass {
       const dp = depthAt(x, z);
       p.set(x, heightAt(x, z) - .03, z); q.setFromAxisAngle(up, rot); s.set(sc * (1 + rnd() * .3), sc * (1 - dp * .35), sc);
       m.compose(p, q, s); t.im.setMatrixAt(n, m);
-      c.setHSL(.11 + cv * .02, .32 - dp * .2, .62 + cv * .14 - dp * .12); t.im.setColorAt(n, c); n++;
+      if (this.tint) this.tint(x, z, cv, c, s); else c.setHSL(.11 + cv * .02, .32 - dp * .2, .62 + cv * .14 - dp * .12);
+      if (this.tint) { m.compose(p, q, s); t.im.setMatrixAt(n, m); }
+      t.im.setColorAt(n, c); n++;
     }
     t.im.count = n; t.im.instanceMatrix.needsUpdate = true; t.im.instanceColor.needsUpdate = true;
   }

@@ -49,8 +49,27 @@ Published Nov 27 2026 ~11:45 AM CST: https://lzdkign.github.io/wasteland-game/ (
 - Tests: func.mjs adds closed-gate block, closets change+narrate, closet keeps better suit; hunt.mjs waypoints updated. All pass.
 - v0.3 published (commit dbdf957), live at https://lzdkign.github.io/wasteland-game/ ; screenshots in /workspace/wasteland-game-shots/.
 
-## NEXT (requested t22u, not started)
+## v0.4 — enterable buildings, points, indoor crew, labs, the Dark Grass (Nov 27, 2026)
+- All 17 ruins enterable (build.js ruin(): guaranteed doorway + dark door plane; door sprite; trigger in front of it).
+  Interiors (interior.js) built on demand at x = 2000 + i*60 ("realm"), outdoor scene hidden while inside (main.js ctx.setOutdoors),
+  colliders added only while inside. 2-3 rooms off a front corridor; walls block the camera. Meshes merged per material.
+- 8 rusted labs (benches, flasks, jars on racks, microscope, fume hood / machine with blinking lamp, flickering tubes and screens,
+  cables, puddles, trefoil signs); others are offices/storage (lockers, desks, crates, barrels, rubble, light shafts).
+- Points (modes/score.js): star counter HUD, +N fly-in, narrated pickups (2 variants each), milestones 100/250/500/1000, saved.
+  Collectibles (pickups.js): gas mask 10, oxygen tank 15, Soviet GP-5 25 — 56 in buildings (17 GP-5s).
+- Indoor Level A crew (one shared Crew, voice Chris) in 7 buildings blocks the back-room doorway in any suit below A, raises a hand,
+  "You can't be in here unless you're wearing Level A", bubble shows the Level A suit; in Level A he steps aside ("crew_in_ok").
+- The Dark Grass (modes/deep.js): arch at TRAIL (84,86) -> own realm at x ~ -6000, endless path streamed in 60 m chunks,
+  fog/light darken with distance, lanterns, fireflies, glowing mushrooms, soft owls/twinkles, depth meter, house button,
+  walk-back exit; 8 named treasures then one every 700 m. Map pin (moon).
+- Fixes: road junction flicker (per-road polygon offset); camp map pins spread out (display offsets mx/mz).
+- Tests: tools/explore.mjs (16 checks) + func.mjs + hunt.mjs all pass.
+
+## DONE in v0.4 (was t22u)
 1. Every building enterable with explorable interiors. 2. Score HUD + narrated point pickups (gas masks, oxygen tanks, Soviet GP-5 masks inside buildings).
 3. Level A crew inside buildings: "You can't be in here unless you're wearing Level A", block rooms otherwise. 4. Some buildings = rusted abandoned labs
 (benches, broken equipment, flickering lights, kid-safe creepy). 5. Very deep dark-grass path that keeps going, darker/eerier, rewards deep in.
 Keep iPhone perf (LOD/fog/streaming).
+
+## NEXT
+Mini-games one at a time, each published separately: Bunker Buttons, Firefly Meadow, Feel-Better Soup, Radio Tower Echo.

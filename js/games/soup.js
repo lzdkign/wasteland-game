@@ -6,7 +6,7 @@ import { heightAt, world } from '../world.js';
 import { M } from '../materials.js';
 const pos = { x: -15.5, z: 87.5 };
 export default placeholder({
-  id: 'soup', icon: 'soup', color: '#ff8a5c', pos, narr: 'game_soup',
+  id: 'soup', icon: 'soup', color: '#ff8a5c', pos, mapAt: { mx: -38, mz: 92 }, narr: 'game_soup',
   decorate({ scene, makeCrew }) {
     const x = -14, z = 89, y = heightAt(x, z);
     const table = new THREE.Mesh(new THREE.BoxGeometry(1.4, .08, .8), M.paint(0x6b5a44, .8)); table.position.set(x, y + .75, z); table.castShadow = true; scene.add(table);

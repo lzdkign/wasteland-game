@@ -52,13 +52,13 @@ export const UI = {
     for (const r of rings) { const d = document.createElement('div'); d.className = 'ring'; d.dataset.id = r.id; const s = r.r / extent * 100, cx = r.cx ?? 0, cz = r.cz ?? 0; d.style.cssText = `left:${(cx + extent) / (2 * extent) * 100}%;top:${(cz + extent) / (2 * extent) * 100}%;width:${s}%;height:${s}%;border-color:${r.color};background:${r.color}33`; d.innerHTML = `<b style="background:${r.color}">${r.id}</b>`; m.appendChild(d); }
     const add = (p, icon, bg, ring, cls, onTap) => this.mapPin(p, icon, bg, ring, cls, onTap);
     for (const p of places) add(p, p.icon, p.bg, p.ring, 'place', () => this.api.travel(p.x, p.z, p));
-    for (const g of games) add(g.pos, g.icon, g.color, null, 'game' + (g.soon ? ' soon' : ''), () => this.api.travel(g.pos.x - 1.8, g.pos.z + 2.2, g));
+    for (const g of games) add(g.mapAt ? { ...g.pos, ...g.mapAt } : g.pos, g.icon, g.color, null, 'game' + (g.soon ? ' soon' : ''), () => this.api.travel(g.pos.x - 1.8, g.pos.z + 2.2, g));
     const me = document.createElement('div'); me.className = 'me'; me.innerHTML = img('person', { col: '#fff', bg: '#2a7de1', size: 96 }); m.appendChild(me); this.me = me;
   },
   // a picture pin on the map (used by areas, games and modes such as the scavenger hunt)
   mapPin(p, icon, bg, ring, cls, onTap) {
     const e = this.extent, m = $('#mo-map'), b = document.createElement('button'); b.className = 'pin ' + (cls || ''); b.dataset.id = p.id || icon; b.setAttribute('aria-label', p.id || icon);
-    b.style.left = ((p.x + e) / (2 * e)) * 100 + '%'; b.style.top = ((p.z + e) / (2 * e)) * 100 + '%'; b.innerHTML = img(icon, { bg, ring: ring || '#161616', size: 128 }); b.onclick = onTap;
+    b.style.left = (((p.mx ?? p.x) + e) / (2 * e)) * 100 + '%'; b.style.top = (((p.mz ?? p.z) + e) / (2 * e)) * 100 + '%'; b.innerHTML = img(icon, { bg, ring: ring || '#161616', size: 128 }); b.onclick = onTap;
     if (this.me && this.me.parentNode === m) m.insertBefore(b, this.me); else m.appendChild(b); return b;
   },
   openMap(hero) { $('#mapov').classList.add('on'); this.updateMe(hero); },

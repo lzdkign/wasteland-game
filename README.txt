@@ -31,10 +31,22 @@ Structure:
   js/areas/*.js      one file per area (wasteland.js); list in js/areas/index.js
   js/games/*.js      one file per mini-game; list in js/games/index.js. geiger.js is the full example;
                      placeholder.js makes "coming soon" games (bunker, firefly, soup, radio) — swap one for a real file.
-  js/modes/*.js      modes that run alongside exploring (hunt.js = scavenger hunt; list in js/modes/index.js)
+  js/modes/*.js      modes that run alongside exploring (list in js/modes/index.js): hunt.js = scavenger hunt,
+                     score.js = points counter, indoors.js = enterable buildings + indoor Level A crew, deep.js = the Dark Grass path
+  js/interior.js     builds a building's rooms on demand (offices/storage or rusted labs, collectibles, guard spot)
+  js/pickups.js      collectible models: gas mask, oxygen tank, Soviet GP-5, deep treasures
   js/figure.js       suits (SUITS list + DRESS functions) on the auto-rigged people (js/rig.js, js/people.js)
   js/actors.js       hero, crew, infected        js/ui.js / js/icons.js  picture HUD, wardrobe, map
   js/data.js         every spoken line; audio/*.mp3 made by tools/tts.py (ElevenLabs, needs ELEVENLABS_API_KEY)
   tools/shot.mjs     headless screenshots   tools/func.mjs + tools/hunt.mjs  functional tests   dev/*.html  rig & suit debug pages
 Add a mini-game: copy js/games/geiger.js (build/start/stop/update + pos/radius/icon/color/narr), add it to
   js/games/index.js, add its lines to js/data.js, run python3 tools/tts.py, it appears on the map automatically.
+
+Buildings: every ruin has a dark doorway with a yellow door sign. Walk into it to go inside (2-3 rooms). Walk back out
+           through the bright doorway. Some are old rusted labs (benches, jars, flickering lights). In 7 buildings a Level A
+           crew member guards the back room: "You can't be in here unless you're wearing Level A" - wear Level A to get in.
+Points:    star counter under the suit picture. Gas mask 10, oxygen tank 15, Soviet GP-5 mask 25 (inside buildings);
+           Dark Grass treasures 50-250. Tap the counter to hear how to get points. Saved on the device.
+Dark Grass: wooden arch with lanterns at the far south-east edge (moon picture on the map). The path never ends; it gets
+           darker and stranger the further you go (lanterns, fireflies, glowing mushrooms, owls). Treasures at 120, 280, 480,
+           720, 1000, 1350, 1800, 2400 m, then every 700 m. House button (or walk back) to return.

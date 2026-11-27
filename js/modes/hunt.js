@@ -194,7 +194,7 @@ const hunt = {
   update(dt, ctx) {
     this.t += dt; const t = this.t;
     for (let i = this.picking.length - 1; i >= 0; i--) { const pk = this.picking[i]; pk.k += dt / .9; const r = pk.it.root; r.visible = pk.k < 1; r.position.y = heightAt(pk.it.x, pk.it.z) + pk.k * 1.6; r.scale.setScalar(Math.max(.01, 1 + pk.k * .6 - pk.k * pk.k * 1.5)); pk.it.model.rotation.y += dt * 9; if (pk.k >= 1) { r.scale.setScalar(1); r.position.y = heightAt(pk.it.x, pk.it.z); this.picking.splice(i, 1); } }
-    if (!this.on || this.done || !ctx.started) { this.arrow.visible = false; return; }
+    if (!this.on || this.done || !ctx.started || ctx.realm !== 'world') { this.arrow.visible = false; return; }
     const h = ctx.hero, p = h.pos, tgt = this.target && !this.found.has(this.target.id) ? this.target : null;
     for (const it of ITEMS) {
       if (this.found.has(it.id)) continue;
