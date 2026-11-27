@@ -24,6 +24,27 @@ export function picto(c, name, x, y, s, col = '#161616') {
     case 'lock': c.lineWidth = 16; c.beginPath(); c.arc(0, -20, 32, Math.PI, 0); c.lineTo(32, 10); c.moveTo(-32, 10); c.lineTo(-32, -20); c.stroke(); c.beginPath(); c.roundRect(-55, 5, 110, 80, 12); c.fill(); break;
     case 'person': circ(0, -55, 26); c.beginPath(); c.roundRect(-38, -22, 76, 80, 20); c.fill(); c.fillRect(-30, 40, 24, 50); c.fillRect(6, 40, 24, 50); break;
     case 'back': c.lineWidth = 20; c.beginPath(); c.moveTo(30, -60); c.lineTo(-35, 0); c.lineTo(30, 60); c.stroke(); break;
+    // ---- scavenger hunt ----
+    case 'magnifier': c.lineWidth = 20; circ(-15, -15, 46, false); c.lineWidth = 28; c.beginPath(); c.moveTo(20, 20); c.lineTo(68, 68); c.stroke(); c.globalAlpha = .35; c.fillStyle = '#fff'; circ(-15, -15, 36); c.globalAlpha = 1; break;
+    case 'bulb': circ(0, -22, 52); c.fillRect(-24, 22, 48, 26); c.lineWidth = 10; c.beginPath(); c.moveTo(-22, 60); c.lineTo(22, 60); c.moveTo(-14, 76); c.lineTo(14, 76); c.stroke();
+      c.lineWidth = 9; for (const a of [-2.6, -2.0, -1.57, -1.1, -.5]) { c.beginPath(); c.moveTo(Math.cos(a) * 66, -22 + Math.sin(a) * 66); c.lineTo(Math.cos(a) * 86, -22 + Math.sin(a) * 86); c.stroke(); }
+      c.fillStyle = '#fff'; c.globalAlpha = .7; c.beginPath(); c.arc(0, -22, 34, 3.6, 4.6); c.lineWidth = 9; c.strokeStyle = '#fff'; c.stroke(); c.globalAlpha = 1; break;
+    case 'restart': { c.lineWidth = 20; c.beginPath(); c.arc(0, 0, 56, -.2, 4.75); c.stroke(); const a = 4.75, ex = Math.cos(a) * 56, ey = Math.sin(a) * 56, tx = -Math.sin(a), ty = Math.cos(a), nx = Math.cos(a), ny = Math.sin(a);
+      P([[ex + tx * 34, ey + ty * 34], [ex + nx * 28 - tx * 4, ey + ny * 28 - ty * 4], [ex - nx * 28 - tx * 4, ey - ny * 28 - ty * 4]]); break; }
+    case 'check': c.lineWidth = 28; c.beginPath(); c.moveTo(-58, 0); c.lineTo(-16, 42); c.lineTo(60, -46); c.stroke(); break;
+    case 'teddy': circ(-34, -66, 18); circ(34, -66, 18); circ(0, -36, 40); c.beginPath(); c.ellipse(0, 38, 46, 50, 0, 0, 7); c.fill(); circ(-52, 18, 19); circ(52, 18, 19); circ(-30, 82, 21); circ(30, 82, 21);
+      c.fillStyle = '#e9c99a'; circ(0, -24, 16); c.beginPath(); c.ellipse(0, 42, 26, 30, 0, 0, 7); c.fill(); c.fillStyle = '#fff'; circ(-15, -44, 7); circ(15, -44, 7); c.fillStyle = col; circ(-15, -44, 3.5); circ(15, -44, 3.5); circ(0, -30, 6); break;
+    case 'truck': c.fillRect(-82, -8, 108, 30); c.beginPath(); c.roundRect(22, -48, 58, 70, 10); c.fill(); c.fillRect(-82, 18, 162, 16); c.fillStyle = '#fff'; c.beginPath(); c.roundRect(34, -38, 36, 24, 5); c.fill();
+      c.fillStyle = col; circ(-48, 42, 22); circ(48, 42, 22); c.fillStyle = '#fff'; circ(-48, 42, 8); circ(48, 42, 8); break;
+    case 'flashlight': c.rotate(-.45); c.globalAlpha = .4; c.fillStyle = '#fff'; P([[58, -30], [105, -62], [105, 62], [58, 30]]); c.globalAlpha = 1; c.fillStyle = col; c.beginPath(); c.roundRect(-88, -20, 112, 40, 10); c.fill(); P([[22, -24], [58, -38], [58, 38], [22, 24]]);
+      c.fillStyle = '#fff'; c.fillRect(52, -30, 8, 60); c.beginPath(); c.roundRect(-40, -8, 22, 16, 4); c.fill(); break;
+    case 'canteen': c.lineWidth = 9; c.beginPath(); c.moveTo(-50, -20); c.quadraticCurveTo(0, -120, 50, -20); c.stroke(); circ(0, 18, 62); c.fillRect(-15, -66, 30, 24); c.fillStyle = '#fff'; c.globalAlpha = .5; c.lineWidth = 8; c.strokeStyle = '#fff'; circ(0, 18, 46, false); c.globalAlpha = 1; break;
+    case 'battery': c.beginPath(); c.roundRect(-42, -58, 84, 136, 14); c.fill(); c.fillRect(-30, -78, 20, 22); c.fillRect(10, -78, 20, 22); c.fillStyle = '#fff'; P([[8, -40], [-22, 12], [-2, 12], [-10, 56], [22, 0], [2, 0]]); break;
+    case 'filter': c.fillRect(-26, -78, 52, 30); c.beginPath(); c.roundRect(-54, -52, 108, 128, 18); c.fill(); c.fillStyle = '#fff'; c.globalAlpha = .75;
+      for (let i = -2; i <= 2; i++) for (let j = -1; j <= 1; j++) circ(i * 18, 12 + j * 22, 6); c.globalAlpha = 1; c.lineWidth = 6; c.strokeStyle = '#fff'; for (const y of [-64, -56]) { c.beginPath(); c.moveTo(-26, y); c.lineTo(26, y); c.stroke(); } break;
+    case 'robot': c.lineWidth = 8; c.beginPath(); c.moveTo(0, -78); c.lineTo(0, -96); c.stroke(); circ(0, -98, 9); c.beginPath(); c.roundRect(-36, -78, 72, 52, 10); c.fill(); c.beginPath(); c.roundRect(-46, -18, 92, 68, 10); c.fill();
+      c.fillRect(-72, -12, 20, 50); c.fillRect(52, -12, 20, 50); c.fillRect(-34, 52, 24, 38); c.fillRect(10, 52, 24, 38); c.fillStyle = '#fff'; circ(-16, -54, 10); circ(16, -54, 10); c.fillRect(-18, -38, 36, 6);
+      c.fillStyle = '#ff5a3a'; circ(-14, 10, 7); c.fillStyle = '#9fdc6a'; circ(8, 10, 7); c.fillStyle = '#f2c318'; circ(28, 10, 7); break;
     case 'clock': c.lineWidth = 12; circ(0, 0, 70, false); c.beginPath(); c.moveTo(0, -45); c.lineTo(0, 0); c.lineTo(32, 18); c.stroke(); break;
   }
   c.restore();

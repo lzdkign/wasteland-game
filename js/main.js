@@ -4,6 +4,7 @@ import { loadAssets, A } from './assets.js';
 import { buildTerrain, buildSky, Grass, heightAt, depthAt, zoneAt, world, RINGS, GATE_HALF, roadX, CAMP } from './world.js';
 import { AREAS } from './areas/index.js';
 import { GAMES } from './games/index.js';
+import { MODES } from './modes/index.js';
 import { Hero, Crew, Infected } from './actors.js';
 import { SUIT, SUITS } from './figure.js';
 import { Controls } from './controls.js';
@@ -32,7 +33,7 @@ addEventListener('resize', resize); addEventListener('orientationchange', () => 
 
 const controls = new Controls(camera, canvas, $('#stick'), $('#stick-knob'));
 Narrator.init(); Narrator.on((ev, id) => { if (ev === 'change') UI.caption(id); if (ev === 'ended' || ev === 'stop') UI.caption(null); });
-const save = Object.assign({ write() { try { localStorage.setItem('wasteland.v1', JSON.stringify({ stars: this.stars, suit: this.suit })); } catch (e) { } } }, (() => { try { return JSON.parse(localStorage.getItem('wasteland.v1')) || {}; } catch (e) { return {}; } })());
+const save = Object.assign({ write() { try { localStorage.setItem('wasteland.v1', JSON.stringify({ stars: this.stars, suit: this.suit, hunt: this.hunt })); } catch (e) { } } }, (() => { try { return JSON.parse(localStorage.getItem('wasteland.v1')) || {}; } catch (e) { return {}; } })());
 
 let hero, area, grass, light, gates = [], crews = [], infected = [], thumbs = {}, activeGame = null, started = false;
 const S = { zone: 'safe', saidZone: {}, warned: {}, okSaid: {}, near: {}, infected: false, exposure: 0, remind: 0, zombieSaid: -1e9, safeSaid: -1e9, depth: 0, t: 0, nearWard: false };
@@ -42,7 +43,10 @@ const ctx = {
   scene, Narrator, Sfx, ui: UI, save, get hero() { return hero; }, voice: Voice, heightAt, world,
   gameEnded(g) { if (activeGame === g) activeGame = null; S.near[g.id] = true; },
   makeCrew: (o) => crews.push(new Crew(scene, o)),
+  get started() { return started; }, get activeGame() { return activeGame; }, get area() { return area; }, get overlay() { return overlayOpen(); },
+  travel: (x, z) => api.travel(x, z),
 };
+const overlayOpen = () => UI.wardrobeOpen() || $('#mapov').classList.contains('on') || MODES.some(m => m.isOpen && m.isOpen());
 
 async function build() {
   await step('Loading', 0);
@@ -59,18 +63,20 @@ async function build() {
   for (const g of gates) g.open(false);
   for (const p of [{ x: -36, z: 28, roam: 8 }, { x: 38, z: 28, roam: 7 }, { x: -40, z: -30, roam: 8 }, { x: -12, z: -28, roam: 5 }, { x: 28, z: 2, roam: 5 }]) infected.push(new Infected(scene, p));
   for (const g of GAMES) g.build(ctx);
+  for (const m of MODES) m.build(ctx);
   await step('Suits', .86);
   photoBooth();
   UI.init(api); UI.buildWardrobe(thumbs);
   wear(save.suit && SUIT[save.suit] && SUIT[save.suit].level <= 1 ? save.suit : 'D', true);
   await step('Map', .92);
   UI.buildMap(aerialMap(), 125, RINGS, area.places, GAMES);
+  for (const m of MODES) m.ready && m.ready(ctx);
   controls.snapBehind(hero.heading);
   grass.update(0, hero.pos); controls.update(1, hero); updateSun();
   try { renderer.compile(scene, camera); } catch (e) { }
   await step('Ready', 1);
   $('#enter').disabled = false; $('#intro').classList.add('ready');
-  Voice.init({ map: () => api.openMap(), suit: () => api.openWardrobe(), play: () => UI._act && UI._act(), stop: () => UI._exit && UI._exit() });
+  Voice.init({ hint: () => { const h = MODES.find(m => m.id === 'hunt'); h && h.hint(false); }, hunt: () => { const h = MODES.find(m => m.id === 'hunt'); h && h.menu(); }, map: () => api.openMap(), suit: () => api.openWardrobe(), play: () => UI._act && UI._act(), stop: () => UI._exit && UI._exit() });
   if (!Voice.supported) $('#micbtn').remove(); else $('#micbtn').onclick = () => Voice.toggle($('#micbtn'));
   window.__ready = true;
   requestAnimationFrame(loop);
@@ -123,8 +129,8 @@ function wear(id, silent) {
 }
 const api = {
   wear(id) { if (!nearWardrobe()) { UI.closeWardrobe(); Narrator.play('suit_far', { prio: 5 }); return; } wear(id); setTimeout(() => UI.closeWardrobe(), 700); },
-  openWardrobe() { if (activeGame) return; if (!nearWardrobe()) { Narrator.play('suit_far', { prio: 5 }); UI.flash('hanger', '#f4d21b'); return; } UI.openWardrobe(hero.suit); Narrator.play('wardrobe', { prio: 3 }); },
-  openMap() { if (activeGame) activeGame.stop(ctx, true); UI.openMap(hero.pos); Narrator.play('map_open', { prio: 3 }); },
+  openWardrobe() { if (activeGame) return; MODES.forEach(m => m.closeMenu && m.closeMenu()); if (!nearWardrobe()) { Narrator.play('suit_far', { prio: 5 }); UI.flash('hanger', '#f4d21b'); return; } UI.openWardrobe(hero.suit); Narrator.play('wardrobe', { prio: 3 }); },
+  openMap() { if (activeGame) activeGame.stop(ctx, true); MODES.forEach(m => m.closeMenu && m.closeMenu()); UI.openMap(hero.pos); Narrator.play('map_open', { prio: 3 }); },
   replay() { Narrator.replay(); },
   // glide to a place; restricted places stop at the gate you still need a better suit for
   travel(x, z, what) {
@@ -143,7 +149,7 @@ const clock = new THREE.Clock(); let fpsAcc = 0, fpsN = 0, fpsT = 0;
 function loop() {
   requestAnimationFrame(loop);
   const dt = Math.min(.05, clock.getDelta()); S.t += dt;
-  const overlay = UI.wardrobeOpen() || $('#mapov').classList.contains('on') || !started;
+  const overlay = overlayOpen() || !started;
   controls.enabled = !overlay;
   const w = controls.wish();
   hero.update(dt, overlay ? 0 : w.x, overlay ? 0 : w.z, Sfx);
@@ -151,6 +157,7 @@ function loop() {
   grass.update(dt, hero.pos); updateSun();
   for (const g of gates) g.update(dt);
   zones(dt); people(dt); games(dt);
+  for (const m of MODES) m.update(dt, ctx);
   renderer.render(scene, camera);
   // adaptive resolution for phones
   fpsAcc += dt; fpsN++; fpsT += dt;
@@ -227,7 +234,7 @@ function games(dt) {
 $('#enter').addEventListener('click', () => {
   Narrator.unlock(); Sfx.unlock(); started = true;
   $('#intro').classList.add('gone'); setTimeout(() => $('#intro').remove(), 900);
-  setTimeout(() => Narrator.play('welcome', { prio: 2 }), 400);
+  setTimeout(() => { Narrator.play('welcome', { prio: 2 }); for (const m of MODES) m.enter && m.enter(ctx); }, 400);
 });
 build().catch(e => { console.error(e); loadState.dataset.t = 'Error: ' + e.message; });
 
@@ -237,5 +244,5 @@ window.__game = {
   teleport(x, z, h = 0) { hero.place(x, z, h); controls.snapBehind(h); grass.update(0, hero.pos); },
   wear: (id) => wear(id, true), start() { $('#enter').click(); },
   startGame(id) { const g = GAMES.find(g => g.id === id); if (g.start(ctx)) activeGame = g; return g; },
-  get active() { return activeGame; }, ctx, get info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, dpr: renderer.getPixelRatio() }; }, dig() { activeGame && activeGame.dig && activeGame.dig(ctx); },
+  get active() { return activeGame; }, MODES, get hunt() { return MODES.find(m => m.id === 'hunt'); }, ctx, get info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, dpr: renderer.getPixelRatio() }; }, dig() { activeGame && activeGame.dig && activeGame.dig(ctx); },
 };

@@ -16,7 +16,7 @@ export const Voice = {
   },
   heard(t) {
     const H = { ...this.handlers, ...(this.game || {}) };
-    const words = { map: ['map'], suit: ['suit', 'change', 'clothes'], dig: ['dig', 'here', 'shovel'], play: ['play', 'start', 'go'], stop: ['stop', 'exit', 'quit'] };
+    const words = { hint: ['hint', 'help', 'stuck'], hunt: ['hunt', 'scavenger', 'list'], map: ['map'], suit: ['suit', 'change', 'clothes'], dig: ['dig', 'here', 'shovel'], play: ['play', 'start', 'go'], stop: ['stop', 'exit', 'quit'] };
     for (const [k, ws] of Object.entries(words)) if (H[k] && ws.some(w => t.includes(w))) { H[k](); return; }
   },
 };

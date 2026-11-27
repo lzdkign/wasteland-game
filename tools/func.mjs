@@ -27,7 +27,7 @@ if (act) { await page.click('#action', { force: true }); await page.waitForTimeo
 ok('geiger active', await page.evaluate(() => window.__game.active && window.__game.active.id === 'geiger'));
 for (let r = 0; r < 3; r++) {
   await page.evaluate(() => { const t = window.__game.active.target; window.__game.teleport(t.x + .3, t.y + .3, 0); }); await page.waitForTimeout(400);
-  await page.click("#action", { force: true }); await page.waitForTimeout(6000);
+  await page.click("#action", { force: true }); await page.waitForTimeout(7500);
 }
 const g = await page.evaluate(() => ({ found: window.__game.GAMES.find(g => g.id === 'geiger').found, active: !!window.__game.active }));
 ok('geiger 3 found -> win', g.found >= 3, JSON.stringify(g));

@@ -1,0 +1,4 @@
+// Modes run alongside free exploring (unlike mini-games, which take over the action button while they run).
+// Each lives in its own file with build(ctx) / ready(ctx) / enter(ctx) / update(dt, ctx); add new ones to this list.
+import hunt from './hunt.js';
+export const MODES = [hunt];
