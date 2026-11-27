@@ -19,3 +19,5 @@ Known issues / next
 - Mobile perf: ~170k–440k triangles/frame, 60–300 draw calls; adaptive resolution on phones. Not yet tested on a real iPhone.
 - Map pins near camp overlap a little.
 - Next: build the 4 placeholder games, more areas (js/areas), save progress/stars display.
+
+Published Nov 27 2026 ~11:45 AM CST: https://lzdkign.github.io/wasteland-game/ (repo lzdkign/wasteland-game, Pages from main /). Live func test: all PASS.
