@@ -1,29 +1,53 @@
-// The open wasteland: terrain, sky, light, wind-blown tan grass, collision and the zone rings.
+// The open wasteland: terrain, sky, light, wind-blown tan grass, collision and the separate zone areas.
 import * as THREE from 'three';
 import { M } from './materials.js';
 import { A } from './assets.js';
 
-// Zone rings around the old reactor at (0,0). level = suit level needed inside the ring.
+// Separate fenced areas side by side (v0.3): the open land around camp is Level D (safe); each danger area is its
+// own compound with ONE entry gate facing camp and a changing closet in front of it. level = suit level needed inside.
+// (kept the name RINGS so older code keeps working: every entry is one round compound with centre cx,cz and radius r)
 export const RINGS = [
-  { id: 'C', r: 62, level: 2, color: '#f2c318', gate: [0, 62] },
-  { id: 'B', r: 40, level: 3, color: '#ea7a1e', gate: [0, 40] },
-  { id: 'A', r: 20, level: 4, color: '#d8342a', gate: [0, 20] },
+  { id: 'C', name: 'yellow', r: 31, cx: -64, cz: 22, level: 2, color: '#f2c318', tint: 0xbcae7a, gate: [-64, 53] },
+  { id: 'B', name: 'orange', r: 31, cx: 0, cz: -2, level: 3, color: '#ea7a1e', tint: 0x9e8467, gate: [0, 29] },
+  { id: 'A', name: 'red', r: 30, cx: 64, cz: 22, level: 4, color: '#d8342a', tint: 0x6e6862, gate: [64, 52] },
 ];
+export const ZONES = RINGS;
+const DEPTH = { C: .38, B: .68, A: 1 };
 export const GATE_HALF = 3.2;      // half-width of each gate opening (m)
 export const WORLD_R = 122;        // walkable radius
 export const CAMP = { x: 0, z: 92 };
-export function zoneAt(x, z) { const d = Math.hypot(x, z); let lv = 1, id = 'safe'; for (const r of RINGS) if (d < r.r) { lv = r.level; id = r.id; } return { level: lv, id, d }; }
-// 0 = calm outer wasteland ... 1 = heart of the red zone (drives fog, light, sound, grass)
-export function depthAt(x, z) { const d = Math.hypot(x, z); return THREE.MathUtils.clamp((70 - d) / 58, 0, 1); }
+export const ringAt = (x, z) => RINGS.find(r => Math.hypot(x - r.cx, z - r.cz) < r.r) || null;
+export const inRing = (r, x, z) => Math.hypot(x - r.cx, z - r.cz) < r.r;
+export function zoneAt(x, z) { const r = ringAt(x, z); return r ? { level: r.level, id: r.id, ring: r } : { level: 1, id: 'safe', ring: null }; }
+// 0 = calm open wasteland ... 1 = heart of the red area (drives fog, light, sound, grass, ground colour)
+export function depthAt(x, z) {
+  let d = 0; for (const r of RINGS) { const k = r.r + 3 - Math.hypot(x - r.cx, z - r.cz); if (k > 0) d = Math.max(d, DEPTH[r.id] * THREE.MathUtils.smoothstep(k, 0, 10)); }
+  return d;
+}
+// roads: camp -> each gate, and a short track from each gate to the middle of its area
+export const ROADS = [
+  [[0, 98], [0, 72], [0, 29], [0, 4]],
+  [[-2, 71.5], [-32, 64], [-64, 58], [-64, 53], [-64, 28]],
+  [[2, 71.5], [32, 64], [64, 57], [64, 52], [64, 30]],
+];
+export function roadDist(x, z) {
+  let best = 1e9;
+  for (const L of ROADS) for (let i = 1; i < L.length; i++) {
+    const [ax, az] = L[i - 1], [bx, bz] = L[i], vx = bx - ax, vz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
+    best = Math.min(best, Math.hypot(x - ax - vx * t, z - az - vz * t));
+  }
+  return best;
+}
+export const roadX = () => 0; // legacy
 
 export function heightAt(x, z) {
   let h = .55 * Math.sin(x * .031 + 1.3) * Math.cos(z * .027) + .32 * Math.sin(x * .071 + z * .053) + .14 * Math.sin(x * .17 - z * .13) + .06 * Math.sin(x * .41 + z * .37);
   const dc = Math.hypot(x - CAMP.x, z - CAMP.z); h *= THREE.MathUtils.smoothstep(dc, 14, 26);
-  const road = Math.abs(x - roadX(z)); if (z > 8 && z < 95) h *= .25 + .75 * THREE.MathUtils.smoothstep(road, 3, 8);
-  const r = Math.hypot(x, z); h -= .6 * (1 - THREE.MathUtils.smoothstep(r, 0, 26));
+  h *= .25 + .75 * THREE.MathUtils.smoothstep(roadDist(x, z), 3, 8);
+  for (const r of RINGS) { const g = Math.hypot(x - r.gate[0], z - r.gate[1]); h *= .2 + .8 * THREE.MathUtils.smoothstep(g, 6, 12); }
+  const a = RINGS[2], ra = Math.hypot(x - a.cx, z - a.cz); h -= .5 * (1 - THREE.MathUtils.smoothstep(ra, 0, 20));
   return h;
 }
-export const roadX = z => Math.sin(z * .045) * 3.2;
 
 export const world = {
   colliders: [], // {type:'c', x, z, r} | {type:'b', x, z, hw, hd, c, s}
@@ -32,8 +56,9 @@ export const world = {
   addBox(x, z, hw, hd, rot = 0) { this.colliders.push({ type: 'b', x, z, hw, hd, c: Math.cos(rot), s: Math.sin(rot) }); },
   // gate barriers: closed gates block the opening
   gates: {},
-  // push point p (Vector3, uses x/z) out of colliders; r = body radius; prevD = distance to centre before the move
-  collide(p, r, prevD) {
+  // push point p (Vector3, uses x/z) out of colliders; r = body radius; prev = position before the move ({x,z})
+  collide(p, r, prev) {
+    prev = prev && typeof prev === 'object' ? prev : p;
     for (let it = 0; it < 2; it++) for (const c of this.colliders) {
       if (c.type === 'c') {
         const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), m = c.r + r;
@@ -48,15 +73,13 @@ export const world = {
         p.x = c.x + nx * c.c + nz * c.s; p.z = c.z - nx * c.s + nz * c.c;
       }
     }
-    // ring fences: you can only cross a ring through its gate (and only when the gate is open)
-    const d = Math.hypot(p.x, p.z);
+    // area fences: you can only cross a fence through that area's gate (and only when the gate is open)
     for (const ring of RINGS) {
-      const inside0 = prevD < ring.r, gx = ring.gate[0], gz = ring.gate[1];
-      const nearGate = Math.abs(p.x - gx) < GATE_HALF - r && p.z > 0;
-      const open = nearGate && this.gates[ring.id] !== false;
-      if (open) continue;
-      if (inside0 && d > ring.r - r) { const k = (ring.r - r) / d; p.x *= k; p.z *= k; }
-      else if (!inside0 && d < ring.r + r) { const k = (ring.r + r) / Math.max(d, 1e-6); p.x *= k; p.z *= k; }
+      const dx = p.x - ring.cx, dz = p.z - ring.cz, d = Math.hypot(dx, dz) || 1e-6, inside0 = Math.hypot(prev.x - ring.cx, prev.z - ring.cz) < ring.r;
+      const nearGate = Math.abs(p.x - ring.gate[0]) < GATE_HALF - r && p.z > ring.cz;
+      if (nearGate && this.gates[ring.id] !== false) continue;
+      if (inside0 && d > ring.r - r) { const k = (ring.r - r) / d; p.x = ring.cx + dx * k; p.z = ring.cz + dz * k; }
+      else if (!inside0 && d < ring.r + r) { const k = (ring.r + r) / d; p.x = ring.cx + dx * k; p.z = ring.cz + dz * k; }
     }
     const d2 = Math.hypot(p.x, p.z); if (d2 > WORLD_R) { p.x *= WORLD_R / d2; p.z *= WORLD_R / d2; }
   },
@@ -79,7 +102,8 @@ export function buildTerrain(scene) {
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i); pos.setY(i, heightAt(x, z));
     const dp = depthAt(x, z), n = .5 + .5 * Math.sin(x * .13) * Math.sin(z * .11);
-    c.copy(tan).lerp(ash, dp * .75).multiplyScalar(.88 + n * .2); col.set([c.r, c.g, c.b], i * 3);
+    c.copy(tan); const rg = RINGS.find(r => Math.hypot(x - r.cx, z - r.cz) < r.r + 3); if (rg) c.lerp(new THREE.Color(rg.tint), THREE.MathUtils.smoothstep(rg.r + 3 - Math.hypot(x - rg.cx, z - rg.cz), 0, 6) * .85);
+    c.lerp(ash, dp * .3).multiplyScalar(.88 + n * .2); col.set([c.r, c.g, c.b], i * 3);
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
   const mat = M.ground().clone(); mat.vertexColors = true;

@@ -7,10 +7,12 @@ Run locally:   cd wasteland-game && python3 -m http.server 8000   then open http
 Single file:   /workspace/wasteland-single/index.html = everything inlined (~17 MB). Rebuild: python3 tools/single.py
 
 Play:      joystick lower-left = walk · drag anywhere else = look (camera follows behind, GTA style)
-           yellow hanger = suits (only at the camp suit tent or the suit crate) · yellow map = picture map, tap a picture to go there
+           yellow hanger = suits (at the camp suit tent, the suit crate, or a changing closet) · yellow map = picture map, tap a picture to go there
            speaker = say it again · mic (Chrome/Edge/Safari w/ speech) = say "map", "suit", "dig", "play", "stop"
            big round button lower-right = whatever you can do here (play / dig / wardrobe)
-Rules:     zones are rings around the old reactor: yellow C (need Level C), orange B (Level B), red A (Level A).
+Rules:     the open land around camp is safe (Level D). Three separate fenced areas sit side by side: yellow C (west, need Level C),
+           orange B (middle, Level B), red A (east, Level A, with the old reactor). Each has ONE gate facing camp, a crew member
+           who warns you, and a walk-in changing closet in front: step inside and the boy changes into that area's suit (narrated).
            A Level A crew member at each gate stops you and says which suit you need (picture bubble shows it).
            Slow, kid-safe "sick people" wander inside the zones. Get too close without Level B+ and you feel sick
            (green edges + gentle voice) -> walk to the medic tent (red cross) at camp to get better.
@@ -25,7 +27,7 @@ Suits:     D (work coverall), C (yellow + filter mask), B (orange + air tank), A
 
 Structure:
   js/main.js         game loop, zones/gates/crew, infection, game offers, map travel, test hooks (window.__game)
-  js/world.js        terrain, sky, fog, grass, zone rings (RINGS), collision     js/build.js  ruins, signs, fences, gates, tents
+  js/world.js        terrain, sky, fog, grass, zone areas (RINGS: centre/radius/gate each), roads, collision     js/build.js  ruins, signs, fences, gates, tents, changing closets
   js/areas/*.js      one file per area (wasteland.js); list in js/areas/index.js
   js/games/*.js      one file per mini-game; list in js/games/index.js. geiger.js is the full example;
                      placeholder.js makes "coming soon" games (bunker, firefly, soup, radio) — swap one for a real file.

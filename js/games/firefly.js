@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { placeholder } from './placeholder.js';
 import { heightAt } from '../world.js';
-const pos = { x: -55, z: 68 };
+const pos = { x: -80, z: 80 };
 export default placeholder({
   id: 'firefly', icon: 'firefly', color: '#f6e45a', pos, narr: 'game_firefly',
   decorate({ scene }) {

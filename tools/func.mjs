@@ -38,8 +38,17 @@ await page.click('#suitbtn', { force: true }); await page.waitForTimeout(500);
 await page.click('#wardrobe .card[data-id="B"]', { force: true }); await page.waitForTimeout(800);
 ok('wardrobe wear B', (await page.evaluate(() => window.__game.hero.suit)) === 'B');
 // travel into A zone with B suit -> stops at A gate
-await page.evaluate(() => window.__game.api.travel(0, 0)); await page.waitForTimeout(1200); p1 = await pos();
-ok('blocked at A gate', Math.hypot(p1[0], p1[2]) > 20, JSON.stringify(p1));
+await page.evaluate(() => window.__game.api.travel(64, 22)); await page.waitForTimeout(1200); p1 = await pos();
+ok('blocked at A gate', Math.hypot(p1[0] - 64, p1[2] - 22) > 30 && Math.abs(p1[0] - 64) < 6, JSON.stringify(p1));
+// separate areas: walking north into the closed orange gate in suit D is blocked
+await page.evaluate(() => { window.__game.wear('D'); window.__game.teleport(0, 34, Math.PI); }); await page.waitForTimeout(400);
+await page.mouse.move(cx, cy); await page.mouse.down(); await page.mouse.move(cx, cy - 60, { steps: 4 }); await page.waitForTimeout(4000); await page.mouse.up(); p1 = await pos();
+ok('closed gate blocks suit D', p1[2] > 29 && p1[2] < 33.5, JSON.stringify(p1));
+// changing closets: walk in with the wrong suit -> changed + narrated; with a good suit -> "already safe"
+const cl = await page.evaluate(async () => { const G = window.__game, out = []; for (const c of G.ctx.area.closets) { G.wear('D'); G.teleport(c.front.x, c.front.z, 0); await new Promise(r => setTimeout(r, 500)); G.ctx.Narrator.stop(); G.teleport(c.inside.x, c.inside.z, 0); await new Promise(r => setTimeout(r, 1200)); out.push([c.ring.id, G.hero.suit, G.ctx.Narrator.id]); } G.teleport(G.ctx.area.closets[0].front.x, G.ctx.area.closets[0].front.z, 0); await new Promise(r => setTimeout(r, 600)); G.wear('A'); G.ctx.Narrator.stop(); G.teleport(G.ctx.area.closets[0].inside.x, G.ctx.area.closets[0].inside.z, 0); await new Promise(r => setTimeout(r, 900)); out.push(['ok', G.hero.suit, G.ctx.Narrator.id]); return out; });
+ok('closets change suit + narrate', cl.slice(0, 3).every(([id, s, n]) => s === id && n === 'closet_' + id), JSON.stringify(cl));
+ok('closet keeps a better suit', cl[3][1] === 'A' && cl[3][2] === 'closet_ok', JSON.stringify(cl[3]));
+await page.evaluate(() => window.__game.wear('B'));
 // medic cure
 await page.evaluate(() => { window.__game.S.infected = true; window.__game.teleport(-12, 90.5, 0); }); await page.waitForTimeout(2500);
 ok('medic cures', !(await page.evaluate(() => window.__game.S.infected)), JSON.stringify(await page.evaluate(() => [window.__game.hero.pos.toArray(), window.__game.S.t, document.querySelector('#wardrobe').className])));

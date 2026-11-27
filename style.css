@@ -90,9 +90,10 @@ h1 { font-weight: 800; letter-spacing: .12em; text-transform: uppercase; font-si
 #mapov .inner { height: min(92vh, 92vw); aspect-ratio: 1; }
 #mo-map { position: relative; width: 100%; height: 100%; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,.6); border: 6px solid #e8e1cf; }
 #mo-map .aerial { position: absolute; inset: 0; }
-#mo-map .ring { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%) scale(2); border-radius: 50%; border: 4px dashed; pointer-events: none; opacity: .9; }
-#mo-map .pin { position: absolute; width: 13%; height: 13%; transform: translate(-50%,-50%); filter: drop-shadow(0 4px 6px rgba(0,0,0,.5)); }
-#mo-map .pin.place { width: 10%; height: 10%; }
+#mo-map .ring { position: absolute; transform: translate(-50%,-50%); border-radius: 50%; border: 5px dashed; pointer-events: none; }
+#mo-map .ring b { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: clamp(26px, 6vh, 46px); aspect-ratio: 1; border-radius: 50%; border: 4px solid #161616; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: clamp(14px, 3.4vh, 30px); color: #161616; opacity: .92; }
+#mo-map .pin { position: absolute; width: 10%; height: 10%; transform: translate(-50%,-50%); filter: drop-shadow(0 4px 6px rgba(0,0,0,.5)); }
+#mo-map .pin.place { width: 8%; height: 8%; }
 #mo-map .pin.soon { opacity: .8; }
 #mo-map .me { position: absolute; width: 8%; height: 8%; transform: translate(-50%,-50%); animation: pulse 1s infinite; pointer-events: none; }
 #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 45; transition: opacity .4s; }

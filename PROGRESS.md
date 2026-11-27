@@ -31,3 +31,19 @@ Published Nov 27 2026 ~11:45 AM CST: https://lzdkign.github.io/wasteland-game/ (
 - Progress in localStorage (wasteland.v1 .hunt); resume line on return; restart from hunt list. Win = celebration + star.
 - 34 new George lines (tools/tts.py). Tests: tools/hunt.mjs (20 checks, all PASS), tools/func.mjs (all PASS; geiger wait raised to 7.5 s for slow headless).
 - Known: item models are simple procedural toys; hint arrow points straight (can lead into a building corner); portrait layout only lightly considered.
+
+## v0.3 — separate areas + changing closets (Nov 27, 2026)
+- World restructured: no more nested rings. Open land around camp = Level D. Three separate round fenced compounds side by side:
+  C yellow (centre -64,22 r31, gate -64,53), B orange (0,-2 r31, gate 0,29), A red (64,22 r30, gate 64,52; old reactor + chimney moved here).
+  Each area has its own ground tint, ruins that get more broken C -> A, and deeper fog/gloom inside.
+- Roads: camp -> each gate (ROADS polylines in world.js, roadDist() used for flattening, grass and sign/prop placement).
+- Changing closet in front of every gate (build.js changingCloset): walk-in metal locker booth, open doors, rail with 3 hanging
+  coveralls (that area's suit in the middle, lit), boots, bench, colour band + letter + hanger sign. Walking inside with a weaker suit
+  -> fade + zip sound + wear that suit + narration (closet_C/B/A); already safe -> closet_ok. Closets also count as wardrobes.
+- Crew warnings kept at each gate (lines now point to the closet). Collision: fences per area, crossing only through an open gate.
+- Picture map: each area drawn as a coloured disc with its letter; tap-able hanger pins for each closet; smaller pins.
+  Map travel into an area without the right suit stops you outside that area's gate.
+- Hunt items re-placed: teddy, flashlight, truck (open land), canteen + battery (C), filter (B), robot (A). Arrow waypoints:
+  leave your current area by its gate -> closet of the item's area if your suit is too weak -> in through its gate -> item.
+- Firefly Meadow moved to (-80,80); suit crate moved to (-8,78). New/changed lines voiced (George; crew = Chris).
+- Tests: func.mjs adds closed-gate block, closets change+narrate, closet keeps better suit; hunt.mjs waypoints updated. All pass.

@@ -3,7 +3,7 @@
 // hints when the explorer seems stuck, progress saved in localStorage, restart from the hunt list.
 import * as THREE from 'three';
 import { M } from '../materials.js';
-import { heightAt, RINGS, world } from '../world.js';
+import { heightAt, RINGS, world, ringAt, inRing } from '../world.js';
 import { iconURL } from '../icons.js';
 import { HUNT_TIPS } from '../data.js';
 import { pictoSign } from '../build.js';
@@ -12,16 +12,16 @@ const $ = s => document.querySelector(s);
 const img = (name, o) => `<img src="${iconURL(name, o)}" alt="">`;
 // Where things hide. Deeper rings need better suits (the zone gates already enforce that).
 export const ITEMS = [
-  { id: 'teddy', color: '#c8894e', x: -17.5, z: 95.5 },     // safe: behind the medic tent
-  { id: 'flashlight', color: '#f2c318', x: 25, z: 101 },     // safe: by the ruin behind camp
-  { id: 'truck', color: '#e0493a', x: -49, z: 73 },          // safe: next to Firefly Meadow
-  { id: 'canteen', color: '#7a9a4a', x: -19, z: 50 },        // yellow zone C
-  { id: 'battery', color: '#3d86d8', x: 25, z: 53 },         // yellow zone C
-  { id: 'filter', color: '#a3976c', x: -14, z: 31 },         // orange zone B
-  { id: 'robot', color: '#9fb3c4', x: 13, z: -9 },           // red zone A
+  { id: 'teddy', color: '#c8894e', x: -17.5, z: 95.5 },     // open land: behind the medic tent
+  { id: 'flashlight', color: '#f2c318', x: 25, z: 101 },     // open land: by the ruin behind camp
+  { id: 'truck', color: '#e0493a', x: -73, z: 87 },          // open land: next to Firefly Meadow
+  { id: 'canteen', color: '#7a9a4a', x: -56, z: 24 },        // yellow area C
+  { id: 'battery', color: '#3d86d8', x: -78, z: 28 },        // yellow area C
+  { id: 'filter', color: '#a3976c', x: 13, z: 2 },           // orange area B
+  { id: 'robot', color: '#9fb3c4', x: 73, z: 28 },           // red area A: foot of the chimney
 ];
 const PICK_R = 1.7, AUTO_GAP = 50, START_SIGN = { x: -3.5, z: 83.5 };
-const ringOf = (x, z) => { let r = null; for (const g of RINGS) if (Math.hypot(x, z) < g.r) r = g; return r; }; // deepest ring containing the point
+const ringOf = ringAt; // the area containing the point (null = open land)
 for (const it of ITEMS) { const r = ringOf(it.x, it.z); it.level = r ? r.level : 1; it.zone = r ? r.id : null; }
 
 // ---------- little 3D models (procedural, kid-readable, ~0.4 m, shown 1.4x so they're easy to spot) ----------
@@ -171,16 +171,15 @@ const hunt = {
     if (lvl >= 3 && this.ctx.ui.mapPin) { if (this.mapHint) this.mapHint.remove(); this.mapHint = this.ctx.ui.mapPin({ id: 'hunt-' + it.id, x: it.x, z: it.z }, it.id, it.color, '#fff', 'place hunthint', () => this.ctx.travel(it.x + 2.5, it.z + 2.5)); }
     this.refresh(); return lvl;
   },
-  // where the arrow should point: the item, or first the suit tent / the gate you have to pass through
+  // where the arrow should point: the item, or first the area's changing closet / out of your area / in through its gate
   waypoint(it) {
-    const h = this.ctx.hero, p = h.pos;
-    if (h.level < it.level) { const w = this.ctx.area.wardrobes.slice().sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (Math.hypot(w.x - p.x, w.z - p.z) > w.r) return w; }
-    const dh = Math.hypot(p.x, p.z), di = Math.hypot(it.x, it.z);
-    const mism = RINGS.filter(r => (dh < r.r) !== (di < r.r)); // RINGS run outer -> inner
-    if (!mism.length) return it;
-    const r = dh < di ? mism[mism.length - 1] : mism[0], inside = dh < r.r, gx = r.gate[0], gz = r.gate[1];
-    if (Math.hypot(p.x - gx, p.z - gz) < 3.5) return { x: gx, z: inside ? gz + 5 : gz - 5 };
-    return { x: gx, z: inside ? gz - 3 : gz + 3 };
+    const h = this.ctx.hero, p = h.pos, hz = ringOf(p.x, p.z), iz = ringOf(it.x, it.z), gateOf = r => ({ x: r.gate[0], z: r.gate[1] });
+    if (hz && hz !== iz) { const g = gateOf(hz); return Math.hypot(p.x - g.x, p.z - g.z) < 3.5 ? { x: g.x, z: g.z + 5 } : { x: g.x, z: g.z - 3 }; }
+    if (iz && hz !== iz) {
+      if (h.level < it.level) { const c = this.ctx.area.closets.find(c => c.ring === iz); if (c) return c.inside; }
+      const g = gateOf(iz); return Math.hypot(p.x - g.x, p.z - g.z) < 3.5 ? { x: g.x, z: g.z - 5 } : { x: g.x, z: g.z + 3 };
+    }
+    return it;
   },
   pick(it) {
     const ctx = this.ctx; this.found.add(it.id); if (this.target === it) this.target = null; delete this.hints[it.id];

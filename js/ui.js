@@ -49,7 +49,7 @@ export const UI = {
   buildMap(mapURL, extent, rings, places, games) {
     const m = $('#mo-map'); m.innerHTML = `<img class="aerial" src="${mapURL}" alt="">`; this.extent = extent;
     const P = (x, z) => [((x + extent) / (2 * extent)) * 100, ((z + extent) / (2 * extent)) * 100];
-    for (const r of rings) { const d = document.createElement('div'); d.className = 'ring'; const s = r.r / extent * 100; d.style.cssText = `width:${s}%;height:${s}%;border-color:${r.color}`; m.appendChild(d); }
+    for (const r of rings) { const d = document.createElement('div'); d.className = 'ring'; d.dataset.id = r.id; const s = r.r / extent * 100, cx = r.cx ?? 0, cz = r.cz ?? 0; d.style.cssText = `left:${(cx + extent) / (2 * extent) * 100}%;top:${(cz + extent) / (2 * extent) * 100}%;width:${s}%;height:${s}%;border-color:${r.color};background:${r.color}33`; d.innerHTML = `<b style="background:${r.color}">${r.id}</b>`; m.appendChild(d); }
     const add = (p, icon, bg, ring, cls, onTap) => this.mapPin(p, icon, bg, ring, cls, onTap);
     for (const p of places) add(p, p.icon, p.bg, p.ring, 'place', () => this.api.travel(p.x, p.z, p));
     for (const g of games) add(g.pos, g.icon, g.color, null, 'game' + (g.soon ? ' soon' : ''), () => this.api.travel(g.pos.x - 1.8, g.pos.z + 2.2, g));

@@ -20,7 +20,7 @@ export class Hero {
     const a = 1 - Math.exp(-dt * 7); this.vel.x += (mx - this.vel.x) * a; this.vel.y += (mz - this.vel.y) * a;
     const sp = this.vel.length(); this.speed = sp;
     if (sp > .05) {
-      const prevD = Math.hypot(this.pos.x, this.pos.z);
+      const prevD = { x: this.pos.x, z: this.pos.z };
       this.pos.x += this.vel.x * dt; this.pos.z += this.vel.y * dt; world.collide(this.pos, this.radius, prevD);
       const want = Math.atan2(this.vel.x, this.vel.y); let dh = want - this.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
       this.heading += dh * (1 - Math.exp(-dt * 10));
@@ -45,7 +45,7 @@ export class Crew {
     world.addCircle(x, z, .45); this.col = world.colliders[world.colliders.length - 1];
   }
   // step toward the explorer and hold up a hand
-  warn(heroPos) { this.target.set(THREE.MathUtils.clamp(heroPos.x * .6, -GATE_HALF + .8, GATE_HALF - .8), 0, this.home.z + (this.ring ? .9 : 0)); this.warnT = 6; }
+  warn(heroPos) { const gx = this.ring ? this.ring.gate[0] : this.home.x; this.target.set(gx + THREE.MathUtils.clamp((heroPos.x - gx) * .6, -GATE_HALF + .8, GATE_HALF - .8), 0, this.home.z + (this.ring ? .9 : 0)); this.warnT = 6; }
   update(dt, heroPos) {
     const f = this.fig; let speed = 0;
     if (this.warnT > 0) this.warnT -= dt; else this.target.copy(this.home);
@@ -75,7 +75,7 @@ export class Infected {
     if (hd < 9 && hd > 2.2 && Math.hypot(heroPos.x - this.home.x, heroPos.z - this.home.y) < this.roam + 6) { gx = hx; gz = hz; gd = hd; } // shuffle (slowly) toward the explorer
     else if (gd < .4) { this.wait -= dt; if (this.wait < 0) { const a = Math.random() * 6.28, r = Math.random() * this.roam; this.goal.set(this.home.x + Math.cos(a) * r, this.home.y + Math.sin(a) * r); this.wait = 2 + Math.random() * 4; } }
     if (gd > .4 && !(hd <= 2.2)) {
-      speed = .38 * this.speedK; const prevD = Math.hypot(this.pos.x, this.pos.z);
+      speed = .38 * this.speedK; const prevD = { x: this.pos.x, z: this.pos.z };
       this.pos.x += gx / gd * speed * dt; this.pos.z += gz / gd * speed * dt; world.collide(this.pos, .3, prevD);
       const want = Math.atan2(gx, gz); let dh = want - this.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); this.heading += dh * (1 - Math.exp(-dt * 1.5));
     }

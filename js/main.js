@@ -1,7 +1,7 @@
 // WASTELAND — a small, audio-first explorer game for kids who can't read yet. three.js r170, built like the museum.
 import * as THREE from 'three';
 import { loadAssets, A } from './assets.js';
-import { buildTerrain, buildSky, Grass, heightAt, depthAt, zoneAt, world, RINGS, GATE_HALF, roadX, CAMP } from './world.js';
+import { buildTerrain, buildSky, Grass, heightAt, depthAt, zoneAt, world, RINGS, GATE_HALF, roadDist, CAMP, inRing, ringAt } from './world.js';
 import { AREAS } from './areas/index.js';
 import { GAMES } from './games/index.js';
 import { MODES } from './modes/index.js';
@@ -59,9 +59,9 @@ async function build() {
   grass = new Grass(scene, { perTile: Q.get('grass') ? +Q.get('grass') : isMobile ? 650 : 1100, tile: 26, mask: grassMask });
   await step('People', .8);
   hero = new Hero(scene); hero.place(area.spawn.x, area.spawn.z, area.spawn.yaw);
-  for (const r of RINGS) { const c = new Crew(scene, { x: GATE_HALF + 1.7, z: r.gate[1] + 1.4, face: -.4, ring: r }); crews.push(c); }
+  for (const r of RINGS) { const c = new Crew(scene, { x: r.gate[0] - GATE_HALF - 1.7, z: r.gate[1] + 1.4, face: .4, ring: r }); crews.push(c); }
   for (const g of gates) g.open(false);
-  for (const p of [{ x: -36, z: 28, roam: 8 }, { x: 38, z: 28, roam: 7 }, { x: -40, z: -30, roam: 8 }, { x: -12, z: -28, roam: 5 }, { x: 28, z: 2, roam: 5 }]) infected.push(new Infected(scene, p));
+  for (const p of [{ x: -64, z: 20, roam: 8 }, { x: -76, z: 32, roam: 4 }, { x: -6, z: 4, roam: 7 }, { x: 8, z: -14, roam: 4 }, { x: 56, z: 28, roam: 5 }]) infected.push(new Infected(scene, p));
   for (const g of GAMES) g.build(ctx);
   for (const m of MODES) m.build(ctx);
   await step('Suits', .86);
@@ -83,7 +83,8 @@ async function build() {
 }
 
 function grassMask(x, z) {
-  if (z > 6 && z < 98 && Math.abs(x - roadX(z)) < 3.4) return 0;
+  if (roadDist(x, z) < 3.4) return 0;
+  if (area && area.closets.some(c => Math.hypot(x - c.x, z - c.z) < 2.2)) return 0;
   const dc = Math.hypot(x - CAMP.x, z - CAMP.z); if (dc < 15) return .2;
   for (const c of world.colliders) {
     if (c.type !== 'b') continue; const dx = x - c.x, dz = z - c.z; if (Math.abs(dx) > 14 || Math.abs(dz) > 14) continue;
@@ -135,8 +136,8 @@ const api = {
   // glide to a place; restricted places stop at the gate you still need a better suit for
   travel(x, z, what) {
     UI.closeMap(); let tx = x, tz = z, face = null;
-    const d = Math.hypot(x, z);
-    for (const r of RINGS) if (d < r.r && hero.level < r.level && Math.hypot(hero.pos.x, hero.pos.z) > r.r - 1) { tx = 0; tz = r.r + 5; face = Math.PI; break; }
+    
+    for (const r of RINGS) if (inRing(r, x, z) && hero.level < r.level && !inRing(r, hero.pos.x, hero.pos.z)) { tx = r.gate[0] - 2; tz = r.gate[1] + 7; face = Math.PI; break; }
     // already inside a deeper ring and target outside: fine (walk-out is always allowed)
     UI.fade(true); Sfx.whir();
     setTimeout(() => { hero.place(tx, tz, face ?? Math.atan2(-tx, -tz + 0.0001)); controls.snapBehind(hero.heading); S.zoneCheck = true; for (const k in S.warned) S.warned[k] = -1e9; grass.update(0, hero.pos); setTimeout(() => UI.fade(false), 120); }, 450);
@@ -156,7 +157,7 @@ function loop() {
   controls.update(dt, hero);
   grass.update(dt, hero.pos); updateSun();
   for (const g of gates) g.update(dt);
-  zones(dt); people(dt); games(dt);
+  zones(dt); closets(dt); people(dt); games(dt);
   for (const m of MODES) m.update(dt, ctx);
   renderer.render(scene, camera);
   // adaptive resolution for phones
@@ -176,7 +177,7 @@ function zones(dt) {
   // gates + crew
   let bubble = null;
   RINGS.forEach((r, i) => {
-    const g = gates[i], crew = crews[i], dg = Math.hypot(p.x - r.gate[0], p.z - r.gate[1]), inside = Math.hypot(p.x, p.z) < r.r;
+    const g = gates[i], crew = crews[i], dg = Math.hypot(p.x - r.gate[0], p.z - r.gate[1]), inside = inRing(r, p.x, p.z);
     if (dg < 8) {
       if (inside || hero.level >= r.level) {
         if (!g.isOpen) { g.open(true); g.isOpen = true; Sfx.whir(); }
@@ -193,6 +194,24 @@ function zones(dt) {
     const v = new THREE.Vector3().copy(bubble.crew.pos).add(new THREE.Vector3(0, 2.25, 0)).project(camera);
     UI.bubble(v.z < 1, (v.x * .5 + .5) * innerWidth, (-v.y * .5 + .5) * innerHeight, thumbs[bubble.r.id], bubble.r.color);
   } else UI.bubble(false);
+}
+
+// changing closets at the front of each area: walk inside and you change into the suit that area needs
+function closets(dt) {
+  if (!started || activeGame) return;
+  const p = hero.pos;
+  for (const c of area.closets) {
+    const din = Math.hypot(p.x - c.inside.x, p.z - c.inside.z);
+    if (din < 1.25 && !S.inCloset) {
+      S.inCloset = c.ring.id;
+      if (hero.level < c.ring.level) {
+        UI.fade(true); Sfx.zip();
+        setTimeout(() => { wear(c.ring.id, true); setTimeout(() => UI.fade(false), 150); Sfx.zip(); }, 380);
+        Narrator.play('closet_' + c.ring.id, { prio: 6 });
+      } else Narrator.play('closet_ok', { prio: 4 });
+    } else if (din > 2.6 && S.inCloset === c.ring.id) S.inCloset = null;
+    c.glow.material.emissiveIntensity = hero.level < c.ring.level ? 2 + Math.sin(S.t * 4) : 1.2;
+  }
 }
 
 function people(dt) {

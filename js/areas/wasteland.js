@@ -1,39 +1,47 @@
 // Area: the open wasteland around the old reactor. Add new areas as their own file and list them in areas/index.js.
 import * as THREE from 'three';
-import { ruin, Signs, fences, gate, road, tent, pictoSign, prop, sandbags, rng } from '../build.js';
-import { heightAt, RINGS, CAMP, world, depthAt } from '../world.js';
+import { ruin, Signs, fences, gate, road, tent, pictoSign, prop, sandbags, rng, changingCloset } from '../build.js';
+import { heightAt, RINGS, CAMP, world, depthAt, roadDist, ringAt, inRing } from '../world.js';
 import { M } from '../materials.js';
 
-// [x, z, w, d, floors, ry, tilt, damage]
+// [x, z, w, d, floors, ry, tilt, damage] — open land (Level D) has a few tidy ruins; each area gets more broken.
 const RUINS = [
-  [-40, 97, 10, 8, 2, .3, .03, .25], [36, 104, 12, 9, 3, -.2, .05, .3], [-78, 30, 9, 9, 2, .8, .07, .35], [82, 42, 14, 10, 3, .1, .05, .35],
-  [62, -72, 12, 10, 4, .5, .07, .45], [-70, -62, 10, 10, 3, -.3, .09, .45], [-92, -10, 12, 9, 3, 1.2, .06, .4], [95, -20, 10, 12, 2, .4, .05, .35],
-  [-26, 46, 9, 8, 3, .2, .09, .5], [32, 47, 10, 9, 3, -.4, .12, .55], [-51, 6, 12, 10, 4, .6, .1, .55], [51, 12, 11, 9, 3, .9, .13, .6],
-  [-12, -52, 10, 8, 3, .1, .12, .6], [47, -14, 10, 8, 3, -.7, .11, .6], [-30, -44, 9, 8, 2, .4, .1, .55],
-  [-21, 26, 9, 8, 3, .3, .16, .75], [24, 19, 10, 8, 4, -.6, .18, .8], [-29, -11, 11, 9, 3, 1.0, .2, .8], [14, -29, 9, 9, 3, .4, .15, .75],
+  // open land around camp (D)
+  [-40, 97, 10, 8, 2, .3, .03, .25], [36, 104, 12, 9, 3, -.2, .05, .3], [-98, 40, 9, 9, 2, .8, .05, .3], [96, 62, 12, 10, 3, .1, .05, .3],
+  [-34, -52, 10, 10, 3, -.3, .06, .35], [34, -56, 12, 9, 3, .5, .06, .35], [-92, -26, 12, 9, 3, 1.2, .06, .35], [92, -22, 10, 12, 2, .4, .05, .35], [0, -70, 12, 9, 3, 0, .05, .35],
+  // yellow area C
+  [-76, 14, 10, 8, 3, .2, .08, .5], [-50, 12, 9, 8, 3, -.3, .09, .5], [-66, -1, 11, 9, 3, .5, .1, .55],
+  // orange area B
+  [-14, -9, 9, 8, 3, .3, .15, .7], [14, -8, 10, 8, 4, -.5, .17, .75], [0, -20, 9, 8, 3, .1, .14, .7],
 ];
 
 export function build(scene, ctx) {
   const R = rng(4242), signs = new Signs();
   road(scene);
   for (const [x, z, w, d, f, ry, t, dmg] of RUINS) ruin(scene, { x, z, w, d, floors: f, ry, tilt: t, dmg, seed: Math.round(x * 13 + z * 7 + 1000) });
-  // the old reactor building, heart of the red zone
-  ruin(scene, { x: -2, z: -4, w: 22, d: 15, floors: 5, ry: .15, tilt: .04, dmg: .95, seed: 777 });
-  const stack = new THREE.Group(); stack.position.set(10, heightAt(10, -12) - .5, -12); stack.rotation.set(.12, 0, -.09); scene.add(stack);
+  // the old reactor building + chimney: heart of the red area A
+  const RA = RINGS.find(r => r.id === 'A');
+  ruin(scene, { x: RA.cx, z: RA.cz - 10, w: 18, d: 11, floors: 5, ry: .1, tilt: .05, dmg: .95, seed: 777 });
+  ruin(scene, { x: RA.cx - 13, z: RA.cz + 4, w: 7, d: 7, floors: 2, ry: .6, tilt: .2, dmg: .9, seed: 778 });
+  const SX = RA.cx + 12, SZ = RA.cz + 2;
+  const stack = new THREE.Group(); stack.position.set(SX, heightAt(SX, SZ) - .5, SZ); stack.rotation.set(.12, 0, -.09); scene.add(stack);
   for (let i = 0; i < 6; i++) { const seg = new THREE.Mesh(new THREE.CylinderGeometry(1.7 - i * .14, 1.8 - i * .14, 4.2, 20, 1, true), i % 2 ? M.paint(0xa8372c, .8) : M.paint(0xcfc8bb, .85)); seg.position.y = 2.1 + i * 4.2; seg.castShadow = true; seg.material.side = THREE.DoubleSide; stack.add(seg); }
-  world.addCircle(10, -12, 1.9);
+  world.addCircle(SX, SZ, 1.9);
   fences(scene, signs);
   const gates = RINGS.map(r => gate(scene, r));
-  // radiation signs scattered through the land, thicker the deeper you go
-  for (let i = 0; i < 150; i++) {
-    const a = R() * 6.283, d = 8 + Math.pow(R(), .8) * 108, x = Math.cos(a) * d, z = Math.sin(a) * d;
-    if (Math.abs(x) < 5 && z > 6) continue; if (Math.hypot(x - CAMP.x, z - CAMP.z) < 16) continue;
-    if (RINGS.some(r => Math.abs(d - r.r) < 2.5)) continue;
-    if (R() > .35 + depthAt(x, z) * .9 && d > 40) continue;
-    signs.add(x, z, { ry: R() * 6.28, kind: R() < .4 ? 'tri' : 'sq', lean: .25 + depthAt(x, z) * .3, R, h: 1.1 + R() * .5 });
+  // changing closets in front of each gate, beside the road, open side facing the road
+  const CL = { C: [-7.5, 6, Math.PI / 2], B: [7.5, 6, -Math.PI / 2], A: [7.5, 6, -Math.PI / 2] };
+  const closets = RINGS.map(r => { const [ox, oz, ry] = CL[r.id]; const c = changingCloset(scene, r, r.gate[0] + ox, r.gate[1] + oz, ry); pictoSign(scene, r.gate[0] + ox * .62, r.gate[1] + oz + 2.2, 'hanger', { bg: r.color, h: 2.3, size: 1 }); return c; });
+  // radiation signs: scattered, thicker inside the areas
+  const nearGate = (x, z, m) => RINGS.some(r => Math.hypot(x - r.gate[0], z - r.gate[1]) < m);
+  const onFence = (x, z, m) => RINGS.some(r => Math.abs(Math.hypot(x - r.cx, z - r.cz) - r.r) < m);
+  for (let i = 0; i < 170; i++) {
+    const a = R() * 6.283, d = 8 + Math.pow(R(), .8) * 110, x = Math.cos(a) * d, z = Math.sin(a) * d;
+    if (roadDist(x, z) < 4.5 || Math.hypot(x - CAMP.x, z - CAMP.z) < 16 || onFence(x, z, 2.5) || nearGate(x, z, 12)) continue;
+    const dp = depthAt(x, z); if (R() > .2 + dp * 1.2) continue;
+    signs.add(x, z, { ry: R() * 6.28, kind: R() < .4 ? 'tri' : 'sq', lean: .25 + dp * .3, R, h: 1.1 + R() * .5 });
   }
-  // signs along the road at each ring
-  for (const r of RINGS) for (const sx of [-1, 1]) signs.add(sx * 5.5, r.r + 3.5, { ry: 0, kind: 'sq', R, lean: .08, h: 1.6, s: .7 });
+  for (const r of RINGS) for (const sx of [-1, 1]) signs.add(r.gate[0] + sx * 5.5, r.gate[1] + 3.5, { ry: 0, kind: 'sq', R, lean: .08, h: 1.6, s: .7 });
   signs.finish(scene);
   // props
   const P = [
@@ -41,11 +49,11 @@ export function build(scene, ctx) {
   ];
   for (const [name, n] of P) for (let i = 0; i < n; i++) {
     const a = R() * 6.283, d = 12 + R() * 105, x = Math.cos(a) * d, z = Math.sin(a) * d;
-    if (Math.abs(x) < 4 && z > 6) continue; if (RINGS.some(r => Math.abs(d - r.r) < 2)) continue; if (Math.hypot(x - CAMP.x, z - CAMP.z) < 15) continue;
+    if (roadDist(x, z) < 4 || onFence(x, z, 2.2) || nearGate(x, z, 13) || Math.hypot(x - CAMP.x, z - CAMP.z) < 15) continue;
     const big = /tree|barrier/.test(name);
     prop(scene, name, x, z, { ry: R() * 6.28, tilt: name === 'barrel_03' && R() < .4 ? 1.5 : (R() - .5) * .15, s: name.startsWith('dead') ? 1.4 + R() * .8 : 1, collide: big ? .6 : name === 'barrel_03' ? .35 : 0 });
   }
-  for (let i = 0; i < 7; i++) { const z = 10 + i * 13, x = roadX2(z) + (i % 2 ? 4.2 : -4.2); prop(scene, 'street_lamp_01', x, z, { ry: i % 2 ? -Math.PI / 2 : Math.PI / 2, tilt: (R() - .5) * .25 + (i < 3 ? .15 : 0), collide: .2 }); }
+  for (const [x, z, ry] of [[4.2, 44, -1.57], [-4.2, 57, 1.57], [4.2, 64, -1.57], [-16, 72.5, 0], [16, 72.5, 0], [-48, 65.5, 0], [48, 65, 0], [-4.2, 12, 1.57], [-68.2, 38, 1.57], [68.2, 38, -1.57]]) prop(scene, 'street_lamp_01', x, z, { ry, tilt: (R() - .5) * .2 + (inRing({ cx: 0, cz: 0, r: 30 }, x, z) || Math.abs(x) > 50 && z < 45 ? .14 : 0), collide: .2 });
 
   // ---------- base camp ----------
   const camp = new THREE.Mesh(new THREE.CircleGeometry(15, 40), M.mud()); camp.rotation.x = -Math.PI / 2; camp.position.set(CAMP.x, heightAt(CAMP.x, CAMP.z) + .02, CAMP.z); camp.receiveShadow = true; scene.add(camp);
@@ -58,20 +66,22 @@ export function build(scene, ctx) {
   prop(scene, 'utility_box_01', -3, 103, { ry: .3, collide: .6 }); prop(scene, 'metal_jerrycan', -2, 102); prop(scene, 'propane_tank', 13, 99, { collide: .4 });
   prop(scene, 'old_military_crate', 11.5, 92.5, { ry: .4, collide: .6 }); prop(scene, 'wooden_crate_02', -15, 97, { collide: .5 }); prop(scene, 'barrel_03', 14, 88, { collide: .35 });
   prop(scene, 'street_lamp_01', 3, 82, { ry: Math.PI / 2, collide: .2 });
-  // suit crate (second wardrobe) outside the yellow gate
-  const crate = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.0, 1.0), M.canvas(0xe9bf1b, 1)); crate.position.set(-7, heightAt(-7, 68) + .5, 68); crate.rotation.y = .3; crate.castShadow = true; scene.add(crate);
-  world.addBox(-7, 68, .85, .55, .3); pictoSign(scene, -7.9, 68.8, 'hanger', { h: 2.0, size: .9 });
+  // suit crate (second wardrobe) at the edge of camp
+  const crate = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.0, 1.0), M.canvas(0xe9bf1b, 1)); crate.position.set(-8, heightAt(-8, 78) + .5, 78); crate.rotation.y = .3; crate.castShadow = true; scene.add(crate);
+  world.addBox(-8, 78, .85, .55, .3); pictoSign(scene, -8.9, 78.8, 'hanger', { h: 2.0, size: .9 });
 
   return {
     gates,
     spawn: { x: 1.5, z: 87, yaw: 0 },
-    wardrobes: [{ x: 8.5, z: 92.5, r: 4.5 }, { x: -7, z: 68, r: 3.5 }],
+    wardrobes: [{ x: 8.5, z: 92.5, r: 4.5 }, { x: -8, z: 78, r: 3.5 }, ...closets.map(c => ({ x: c.inside.x, z: c.inside.z, r: 2.6, closet: c }))],
+    closets,
     medic: { x: -12, z: 90.5, r: 4 },
     places: [ // map pictures
       { id: 'camp', icon: 'tent', x: 1.5, z: 86, bg: '#f4d21b' },
       { id: 'suits', icon: 'hanger', x: 6, z: 90, bg: '#f4d21b' },
       { id: 'medic', icon: 'cross', x: -9.5, z: 89, bg: '#f2f0ea', ring: '#c9221b' },
-      { id: 'crate', icon: 'hanger', x: -5, z: 70.5, bg: '#f4d21b' },
+      { id: 'crate', icon: 'hanger', x: -6, z: 80.5, bg: '#f4d21b' },
+      ...closets.map(c => ({ id: 'closet' + c.ring.id, icon: 'hanger', x: c.front.x, z: c.front.z, bg: c.ring.color, closet: c })),
     ],
   };
 }

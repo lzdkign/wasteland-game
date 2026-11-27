@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 import { M } from './materials.js';
 import { model } from './assets.js';
-import { heightAt, roadX, world, RINGS, GATE_HALF, depthAt } from './world.js';
+import { heightAt, world, RINGS, GATE_HALF, depthAt, ROADS } from './world.js';
 import { picto } from './icons.js';
 
 export function rng(seed) { let s = seed >>> 0 || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
@@ -116,11 +116,11 @@ function chainTexture() {
 export function fences(scene, signs) {
   const R = rng(99), posts = [], panel = { pos: [], uv: [], idx: [] }, H = 2.1;
   for (const ring of RINGS) {
-    const gateA = Math.atan2(ring.gate[1], ring.gate[0]), gap = (GATE_HALF + .4) / ring.r;
+    const gateA = Math.atan2(ring.gate[1] - ring.cz, ring.gate[0] - ring.cx), gap = (GATE_HALF + .4) / ring.r;
     const n = Math.round(ring.r * 2 * Math.PI / 3.2);
     let prev = null;
     for (let i = 0; i <= n; i++) {
-      const a = gateA + gap + (i / n) * (Math.PI * 2 - 2 * gap), x = Math.cos(a) * ring.r, z = Math.sin(a) * ring.r, y = heightAt(x, z);
+      const a = gateA + gap + (i / n) * (Math.PI * 2 - 2 * gap), x = ring.cx + Math.cos(a) * ring.r, z = ring.cz + Math.sin(a) * ring.r, y = heightAt(x, z);
       const lean = (R() - .5) * .12 * (1 + depthAt(x, z)); posts.push([x, y, z, lean, a]);
       if (prev) {
         const b = panel.pos.length / 3, u0 = prev.u, u1 = u0 + Math.hypot(x - prev.x, z - prev.z) / 1.4, sag = .08;
@@ -128,7 +128,7 @@ export function fences(scene, signs) {
         panel.uv.push(u0, 0, u1, 0, u1, H / 1.4, u0, H / 1.4); panel.idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
         prev = { x, y, z, u: u1 };
       } else prev = { x, y, z, u: 0 };
-      if (i % 6 === 3) signs.add(x * (1 + .5 / ring.r), z * (1 + .5 / ring.r), { ry: -a - Math.PI / 2 + Math.PI, kind: i % 12 === 3 ? 'tri' : 'sq', R, lean: .05, h: 1.5, s: .55 });
+      if (i % 6 === 3) signs.add(x + Math.cos(a) * .5, z + Math.sin(a) * .5, { ry: -a - Math.PI / 2 + Math.PI, kind: i % 12 === 3 ? 'tri' : 'sq', R, lean: .05, h: 1.5, s: .55 });
     }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(panel.pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(panel.uv, 2)); g.setIndex(panel.idx); g.computeVertexNormals();
@@ -168,14 +168,19 @@ export function gate(scene, ring) {
 
 // ---------- road ----------
 export function road(scene) {
-  const segs = 90, z0 = 96, z1 = 8, W = 5.4, pos = [], uv = [], idx = [];
-  for (let i = 0; i <= segs; i++) {
-    const z = z0 + (z1 - z0) * i / segs, x = roadX(z), dx = roadX(z + .5) - roadX(z - .5), nx = 1 / Math.hypot(1, dx), nz = -dx * nx;
-    for (const s of [-1, 1]) { const px = x + s * W / 2 * nx, pz = z + s * W / 2 * nz * 0; pos.push(px, heightAt(px, pz) + .04, pz); uv.push(s < 0 ? 0 : 1, i * (Math.abs(z1 - z0) / segs) / W); }
-    if (i) { const b = (i - 1) * 2; idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); }
+  const W = 5.4, pos = [], uv = [], idx = [];
+  for (const L of ROADS) {
+    const pts = []; for (let i = 1; i < L.length; i++) { const [ax, az] = L[i - 1], [bx, bz] = L[i], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 1.5)); for (let k = i === 1 ? 0 : 1; k <= n; k++) pts.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]); }
+    let v = 0; const base = pos.length / 3;
+    pts.forEach(([x, z], i) => {
+      const [px, pz] = pts[Math.max(0, i - 1)], [qx, qz] = pts[Math.min(pts.length - 1, i + 1)], tx = qx - px, tz = qz - pz, tl = Math.hypot(tx, tz) || 1, nx = -tz / tl, nz = tx / tl;
+      if (i) v += Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1]) / W;
+      for (const s of [-1, 1]) { const X = x + s * W / 2 * nx, Z = z + s * W / 2 * nz; pos.push(X, heightAt(X, Z) + .04, Z); uv.push(s < 0 ? 0 : 1, v); }
+      if (i) { const b = base + (i - 1) * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
+    });
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, M.concrete2(0x77736c)); m.receiveShadow = true; scene.add(m);
+  const m = new THREE.Mesh(g, M.concrete2(0x77736c)); m.receiveShadow = true; m.material.side = THREE.DoubleSide; scene.add(m);
 }
 
 // ---------- camp ----------
@@ -221,4 +226,60 @@ export function sandbags(scene, x, z, ry, n = 6) {
   for (let r = 0; r < 2; r++) for (let i = 0; i < n; i++) { const off = (i - n / 2 + (r ? .5 : 0)) * .62; m4.compose(new THREE.Vector3(off, .1 + r * .18, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, (R() - .5) * .2, 0)), new THREE.Vector3(1, 1, 1)); im.setMatrixAt(r * n + i, m4); }
   im.position.set(x, heightAt(x, z), z); im.rotation.y = ry; im.castShadow = true; im.receiveShadow = true; scene.add(im);
   world.addBox(x, z, n * .31, .3, ry);
+}
+
+// ---------- changing closet in front of each area gate ----------
+// A walk-in metal locker booth: open front, rail of hanging suits (the one this area needs in the middle, lit),
+// boots on the floor, a bench, a coloured band + big letter. Walk inside and you change (see main.js closets()).
+const SUIT_LOOK = {
+  D: () => M.canvas(0xc5a963, 3), C: () => M.tyvek(0xf1c51c), B: () => M.coated(0xe8701e), A: () => M.coated(0xffd000, .25),
+};
+function coverallGeo() {
+  const P = [[-.26, 0], [-.08, 0], [0, .64], [.08, 0], [.26, 0], [.24, .78], [.26, 1.02], [.3, 1.04], [.31, .7], [.42, .72], [.41, 1.22], [.3, 1.36], [.1, 1.42], [-.1, 1.42], [-.3, 1.36], [-.41, 1.22], [-.42, .72], [-.31, .7], [-.3, 1.04], [-.26, 1.02], [-.24, .78]];
+  const s = new THREE.Shape(P.map(([x, y]) => new THREE.Vector2(x, y)));
+  const g = new THREE.ExtrudeGeometry(s, { depth: .08, bevelEnabled: true, bevelThickness: .04, bevelSize: .03, bevelSegments: 2, curveSegments: 4 }); g.translate(0, 0, -.04);
+  const uv = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) * 1.5, p.getY(i) * 1.5); return g;
+}
+let _cov = null;
+function hangingSuit(id) {
+  const g = new THREE.Group(), mat = SUIT_LOOK[id]();
+  _cov = _cov || coverallGeo();
+  const body = new THREE.Mesh(_cov, mat); body.castShadow = true; g.add(body); body.position.y = -1.62;
+  const hood = new THREE.Mesh(new THREE.SphereGeometry(.13, 16, 12), mat); hood.scale.set(1, 1.1, .8); hood.position.y = -.12; g.add(hood);
+  if (id === 'C' || id === 'B') { const v = new THREE.Mesh(new THREE.CircleGeometry(.085, 20), M.lens()); v.position.set(0, -.12, .105); g.add(v); }
+  if (id === 'A') { const v = new THREE.Mesh(new THREE.SphereGeometry(.16, 20, 14, 0, Math.PI * 2, 0, Math.PI * .6), M.visor()); v.rotation.x = Math.PI / 2; v.position.set(0, -.12, .02); g.add(v); }
+  const glove = M.rubber(id === 'D' ? 0x6b4a2e : 0x2f6b2a);
+  for (const sx of [-1, 1]) { const gl = new THREE.Mesh(new THREE.BoxGeometry(.11, .14, .06), glove); gl.position.set(sx * .365, -1.62 + .64, 0); g.add(gl); }
+  const hook = new THREE.Mesh(new THREE.TorusGeometry(.035, .006, 6, 12, Math.PI * 1.4), M.metal(0x999999, .4)); hook.position.y = .06; g.add(hook);
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, .56, 6), M.metal(0x999999, .4)); bar.rotation.z = Math.PI / 2; bar.position.y = -.17; g.add(bar);
+  return g;
+}
+export function changingCloset(scene, ring, x, z, ry) {
+  const g = new THREE.Group(), y = heightAt(x, z); g.position.set(x, y, z); g.rotation.y = ry; scene.add(g);
+  const W = 2.8, D = 1.9, H = 2.5, T = .06, shell = M.paint(0x58624f, .55, .35), inner = M.paint(0xb9b8ae, .7), trim = M.rust(0x8a8070);
+  const box = (w, h, d, m, px, py, pz) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(px, py, pz); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+  box(W, H, T, shell, 0, H / 2, -D / 2); box(W - .1, H - .1, .01, inner, 0, H / 2, -D / 2 + .04);
+  for (const sx of [-1, 1]) { box(T, H, D, shell, sx * W / 2, H / 2, 0); box(.01, H - .1, D - .1, inner, sx * (W / 2 - .04), H / 2, 0); }
+  box(W + .2, T * 1.5, D + .3, shell, 0, H + .03, .08); box(W, .05, D, M.concrete2(0x8c877f), 0, .025, 0);
+  box(W + .2, .32, .08, M.paint(new THREE.Color(ring.color).getHex(), .5), 0, H - .12, D / 2 + .1);           // zone colour band
+  for (const sx of [-1, 1]) box(.08, H, .08, trim, sx * W / 2, H / 2, D / 2);
+  // open locker doors swung outward
+  for (const sx of [-1, 1]) { const d = box(.7, H - .2, .04, shell, 0, H / 2, 0); d.position.set(sx * (W / 2 + .3), H / 2, D / 2 + .25); d.rotation.y = sx * -1.1; for (let k = 0; k < 4; k++) box(.4, .02, .045, M.paint(0x2c302a, .6), 0, 0, 0).position.set(d.position.x + sx * .02, H - .5 - k * .06, d.position.z + .02); }
+  // rail + hanging suits: this area's suit in the middle, the others beside it
+  const rail = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, W - .2, 8), M.metal(0xb8b8b8, .3)); rail.rotation.z = Math.PI / 2; rail.position.set(0, 2.12, -.35); g.add(rail);
+  const others = ['D', 'C', 'B', 'A'].filter(id => id !== ring.id), order = [others[0], ring.id, others[2]];
+  order.forEach((id, i) => { const s = hangingSuit(id); s.position.set((i - 1) * .82, 2.06, -.35 + (i === 1 ? .08 : 0)); s.rotation.y = (i - 1) * .18; if (i !== 1) s.scale.setScalar(.92); g.add(s); });
+  // boots on the floor, a bench, a little light over the needed suit
+  for (const sx of [-1, 1]) { const b = box(.13, .28, .3, M.rubber(0x1d1d1d), sx * .1, .14, .25); b.rotation.y = sx * .1; }
+  box(.9, .06, .32, M.paint(0x7a5a3a, .7), W / 2 - .6, .45, .5); for (const sx of [-1, 1]) box(.05, .45, .28, M.metal(0x777777, .4), W / 2 - .6 + sx * .4, .22, .5);
+  const glow = new THREE.Mesh(new THREE.BoxGeometry(.5, .04, .12), M.emissive(0xfff2cc, 2.5).clone()); glow.position.set(0, H - .08, -.2); g.add(glow);
+  // big letter + hanger on the band
+  const tex = (() => { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; const c = cv.getContext('2d'); c.fillStyle = ring.color; c.fillRect(0, 0, 256, 128); c.fillStyle = '#161616'; c.font = '900 104px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(ring.id, 70, 70); picto(c, 'hanger', 180, 70, 40); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.4, .7), new THREE.MeshStandardMaterial({ map: tex, roughness: .6 })); plate.position.set(0, H + .45, D / 2 + .12); g.add(plate);
+  const pl = box(.06, .7, .06, trim, 0, H + .1, D / 2 + .1);
+  // colliders: back + side walls (walk in through the front)
+  const c = Math.cos(ry), s = Math.sin(ry), at = (ox, oz) => [x + ox * c + oz * s, z - ox * s + oz * c];
+  world.addBox(...at(0, -D / 2), W / 2 + .05, .12, ry); for (const sx of [-1, 1]) world.addBox(...at(sx * W / 2, 0), .12, D / 2 + .05, ry);
+  const inside = at(0, -.05), front = at(0, D / 2 + 1.6);
+  return { ring, group: g, x, z, ry, inside: { x: inside[0], z: inside[1] }, front: { x: front[0], z: front[1] }, glow };
 }
