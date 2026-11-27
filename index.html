@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1b1a17">
+<title>Wasteland Explorer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%23e2b51c%22/%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%223%22/%3E%3Cpath d=%22M16 16 L10 6 A12 12 0 0 1 22 6Z M16 16 L28 16 A12 12 0 0 1 22 26.4Z M16 16 L10 26.4 A12 12 0 0 1 4 16Z%22/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
+</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="vignette"></div>
+
+<div id="intro">
+  <div class="intro-inner">
+    <div class="trefoil"></div>
+    <h1>Wasteland Explorer</h1>
+    <div id="loadbar"><i></i></div>
+    <div id="loadstate" data-t=""></div>
+    <button id="enter" disabled aria-label="Play"><span class="tri"></span></button>
+  </div>
+</div>
+
+<div id="hud">
+  <button id="suitbadge" aria-label="Your suit"></button>
+  <div id="zonedot"></div>
+  <div class="tr">
+    <button id="micbtn" class="rbtn" aria-label="Talk"></button>
+    <button id="replay" class="rbtn" aria-label="Say it again"></button>
+    <button id="suitbtn" class="rbtn" aria-label="Suits"></button>
+    <button id="mapbtn" class="rbtn big" aria-label="Map"></button>
+  </div>
+</div>
+<button id="exit" aria-label="Stop game"></button>
+<div id="stick"><div id="stick-knob"></div></div>
+<button id="action" aria-label="Action"></button>
+<div id="bubble"><div class="pic"></div><div class="no"></div></div>
+<div id="caption"></div>
+<div id="flash"></div>
+<div id="celebrate"></div>
+
+<div id="wardrobe"><div class="inner"><div class="grid scroll"></div></div><button class="close" aria-label="Close"></button></div>
+<div id="mapov"><div class="inner"><div id="mo-map"></div></div><button class="close" aria-label="Close"></button></div>
+<div id="fade"></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

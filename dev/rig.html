@@ -1,0 +1,38 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;background:#888}canvas{display:block}</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.js", "three/addons/": "../vendor/addons/" } }</script></head>
+<body><canvas id="c" width="1200" height="700"></canvas>
+<script type="module">
+import * as THREE from 'three';
+window.__ASSET_BASE = '../assets/';
+const { loadAssets, person } = await import('../js/assets.js');
+const { Rig, collectParts } = await import('../js/rig.js');
+const { JOINTS } = await import('../js/people.js');
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
+r.setSize(1200, 700); r.setScissorTest(true);
+await loadAssets(r);
+const which = new URLSearchParams(location.search).get('m') || 'eli';
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x999999);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 2)); const d = new THREE.DirectionalLight(0xffffff, 2); d.position.set(1, 2, 3); scene.add(d);
+const parts = collectParts(person(which));
+const rig = new Rig(parts, JOINTS[which]);
+const COLORS = { body: 0xff4444, neck: 0xffff00, head: 0xffffff, upper: 0x44ff44, fore: 0x00aaff, hand: 0xff00ff, leg: 0xff8800, shin: 0xcc6600, foot: 0x8844ff };
+const mode = new URLSearchParams(location.search).get('v') || 'w';
+for (const p of Object.values(rig.parts)) {
+  if (mode === 'w') { const g = p.geo; const col = new Float32Array(g.attributes.position.count * 3); const c = new THREE.Color();
+    p.region.forEach((rg, i) => { c.setHex(COLORS[rg]); col.set([c.r, c.g, c.b], i * 3); }); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    rig.meshes[p.name].material = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: .55, side: THREE.DoubleSide, depthWrite: false }); }
+}
+scene.add(rig.root);
+for (const [k, v] of Object.entries(rig.J)) { const s = new THREE.Mesh(new THREE.SphereGeometry(.012), new THREE.MeshBasicMaterial({ color: 0x000000, depthTest: false })); s.position.copy(v); s.renderOrder = 9; scene.add(s); }
+const H = rig.J.top.y;
+const cams = [[0, 0], [Math.PI / 2, 1], [0, 2]];
+const pose = new URLSearchParams(location.search).get('pose');
+if (pose) { const sp = +pose; for (let i = 0; i < 40; i++) rig.update(1 / 30, sp, {}); }
+for (const [ang, i] of cams) {
+  const cam = new THREE.PerspectiveCamera(30, 400 / 700, .1, 50); const D = H * 2.6;
+  cam.position.set(Math.sin(ang) * D, H / 2, Math.cos(ang) * D); cam.lookAt(0, H / 2, 0);
+  if (i === 2) { cam.position.set(D * .7, H * .9, -D * .7); cam.lookAt(0, H / 2, 0); }
+  r.setViewport(i * 400, 0, 400, 700); r.setScissor(i * 400, 0, 400, 700); r.render(scene, cam);
+}
+window.__done = true;
+</script></body></html>

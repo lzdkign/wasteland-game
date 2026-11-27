@@ -1,0 +1,31 @@
+WASTELAND EXPLORER — credits & licences
+
+All third-party art is CC0 (public domain) unless noted.
+
+Poly Haven (polyhaven.com, CC0):
+  Kloofendal Overcast (Pure Sky) (hdri) — Greg Zaal
+  Dry Ground 01 (tex) — Rob Tuytel
+  Brown Mud Dry (tex) — Rob Tuytel
+  Cracked Concrete Wall (tex) — Dimitrios Savva, Rico Cilliers
+  Concrete Wall 006 (tex) — Dario Barresi, Charlotte Baglioni
+  Green Metal Rust (tex) — Rob Tuytel
+  Barrel 03 (model) — Serhii Khromov
+  Concrete Road Barrier (model) — Amal Kumar
+  Dead Tree Trunk (model) — Rob Tuytel
+  Old Military Crate (model) — Jack Mava
+  Metal Jerrycan (model) — Sean Buckley
+  Rusted Wheel Rim 01 (model) — John Hutcheson
+  Utility Box 01 (model) — James Ray Cock
+  Pot Enamel 01 (model) — Kuutti Siitonen
+  Sweet Potato (model) — Jan Martens
+  Vintage Radio Transceiver (model) — Mateusz Sadek
+  Street Lamp 01 (model) — Josh Dean
+  Wooden Crate 02 (model) — James Ray Cock, Jurita Burger
+  Propane Tank (model) — Slinc
+  Dead Quiver Trunk (model) — James Ray Cock, Dario Barresi, Rico Cilliers
+
+ambientCG (ambientcg.com, CC0): fabric / tyvek / rubber / canvas / cotton / leather PBR texture sets (shared with the museum).
+People: 'Eli' and 'Daniel' figures by Innerscene (CC0), built with MakeHuman (CC0 exports). Auto-rigged and dressed in code (js/rig.js, js/figure.js).
+Narration: ElevenLabs text-to-speech (voices 'George' narrator, 'Chris' crew).
+three.js r170 — MIT licence (vendor/).
+Sounds (wind, Geiger clicks, chimes, gates) are synthesised in code (js/audio.js); no recordings.

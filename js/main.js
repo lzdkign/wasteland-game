@@ -1,0 +1,241 @@
+// WASTELAND — a small, audio-first explorer game for kids who can't read yet. three.js r170, built like the museum.
+import * as THREE from 'three';
+import { loadAssets, A } from './assets.js';
+import { buildTerrain, buildSky, Grass, heightAt, depthAt, zoneAt, world, RINGS, GATE_HALF, roadX, CAMP } from './world.js';
+import { AREAS } from './areas/index.js';
+import { GAMES } from './games/index.js';
+import { Hero, Crew, Infected } from './actors.js';
+import { SUIT, SUITS } from './figure.js';
+import { Controls } from './controls.js';
+import { Narrator, Sfx } from './audio.js';
+import { UI } from './ui.js';
+import { Voice } from './voice.js';
+import { iconURL } from './icons.js';
+
+const $ = s => document.querySelector(s);
+const Q = new URLSearchParams(location.search);
+const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
+const loadState = $('#loadstate'), bar = $('#loadbar i');
+const step = (t, p) => { loadState.dataset.t = t; if (p !== undefined) bar.style.width = (p * 100).toFixed(0) + '%'; return new Promise(r => setTimeout(r, 0)); };
+
+// ---------- renderer ----------
+const canvas = $('#view');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
+const MAX_DPR = Math.min(window.devicePixelRatio || 1, isMobile ? 1.6 : 2);
+let dpr = Math.min(MAX_DPR, isMobile ? 1.35 : 1.75); renderer.setPixelRatio(dpr);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(58, 1, .1, 450);
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 72 : 58; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 250)); resize();
+
+const controls = new Controls(camera, canvas, $('#stick'), $('#stick-knob'));
+Narrator.init(); Narrator.on((ev, id) => { if (ev === 'change') UI.caption(id); if (ev === 'ended' || ev === 'stop') UI.caption(null); });
+const save = Object.assign({ write() { try { localStorage.setItem('wasteland.v1', JSON.stringify({ stars: this.stars, suit: this.suit })); } catch (e) { } } }, (() => { try { return JSON.parse(localStorage.getItem('wasteland.v1')) || {}; } catch (e) { return {}; } })());
+
+let hero, area, grass, light, gates = [], crews = [], infected = [], thumbs = {}, activeGame = null, started = false;
+const S = { zone: 'safe', saidZone: {}, warned: {}, okSaid: {}, near: {}, infected: false, exposure: 0, remind: 0, zombieSaid: -1e9, safeSaid: -1e9, depth: 0, t: 0, nearWard: false };
+
+// game context shared with mini-games
+const ctx = {
+  scene, Narrator, Sfx, ui: UI, save, get hero() { return hero; }, voice: Voice, heightAt, world,
+  gameEnded(g) { if (activeGame === g) activeGame = null; S.near[g.id] = true; },
+  makeCrew: (o) => crews.push(new Crew(scene, o)),
+};
+
+async function build() {
+  await step('Loading', 0);
+  await loadAssets(renderer, p => step('Loading', p * .7));
+  light = buildSky(scene, renderer, isMobile);
+  buildTerrain(scene);
+  await step('Building', .74);
+  area = AREAS[0].build(scene, ctx); gates = area.gates;
+  for (const a of AREAS.slice(1)) a.build(scene, ctx);
+  grass = new Grass(scene, { perTile: Q.get('grass') ? +Q.get('grass') : isMobile ? 650 : 1100, tile: 26, mask: grassMask });
+  await step('People', .8);
+  hero = new Hero(scene); hero.place(area.spawn.x, area.spawn.z, area.spawn.yaw);
+  for (const r of RINGS) { const c = new Crew(scene, { x: GATE_HALF + 1.7, z: r.gate[1] + 1.4, face: -.4, ring: r }); crews.push(c); }
+  for (const g of gates) g.open(false);
+  for (const p of [{ x: -36, z: 28, roam: 8 }, { x: 38, z: 28, roam: 7 }, { x: -40, z: -30, roam: 8 }, { x: -12, z: -28, roam: 5 }, { x: 28, z: 2, roam: 5 }]) infected.push(new Infected(scene, p));
+  for (const g of GAMES) g.build(ctx);
+  await step('Suits', .86);
+  photoBooth();
+  UI.init(api); UI.buildWardrobe(thumbs);
+  wear(save.suit && SUIT[save.suit] && SUIT[save.suit].level <= 1 ? save.suit : 'D', true);
+  await step('Map', .92);
+  UI.buildMap(aerialMap(), 125, RINGS, area.places, GAMES);
+  controls.snapBehind(hero.heading);
+  grass.update(0, hero.pos); controls.update(1, hero); updateSun();
+  try { renderer.compile(scene, camera); } catch (e) { }
+  await step('Ready', 1);
+  $('#enter').disabled = false; $('#intro').classList.add('ready');
+  Voice.init({ map: () => api.openMap(), suit: () => api.openWardrobe(), play: () => UI._act && UI._act(), stop: () => UI._exit && UI._exit() });
+  if (!Voice.supported) $('#micbtn').remove(); else $('#micbtn').onclick = () => Voice.toggle($('#micbtn'));
+  window.__ready = true;
+  requestAnimationFrame(loop);
+}
+
+function grassMask(x, z) {
+  if (z > 6 && z < 98 && Math.abs(x - roadX(z)) < 3.4) return 0;
+  const dc = Math.hypot(x - CAMP.x, z - CAMP.z); if (dc < 15) return .2;
+  for (const c of world.colliders) {
+    if (c.type !== 'b') continue; const dx = x - c.x, dz = z - c.z; if (Math.abs(dx) > 14 || Math.abs(dz) > 14) continue;
+    const lx = dx * c.c - dz * c.s, lz = dx * c.s + dz * c.c; if (Math.abs(lx) < c.hw && Math.abs(lz) < c.hd) return 0;
+  }
+  return 1 - depthAt(x, z) * .55;
+}
+
+// ---------- suit thumbnails: photograph the real hero in each suit ----------
+function photoBooth() {
+  const booth = new THREE.Scene(); booth.environment = A.env; booth.background = new THREE.Color(0xd9d2c0);
+  const l = new THREE.DirectionalLight(0xffffff, 2.2); l.position.set(1, 2, 3); booth.add(l, new THREE.HemisphereLight(0xffffff, 0x8a7a60, .8));
+  const f = hero.fig, parent = f.root.parent, pos = f.root.position.clone(), rot = f.root.rotation.y; booth.add(f.root); f.root.position.set(0, 0, 0); f.root.rotation.y = .35;
+  for (let i = 0; i < 20; i++) f.update(1 / 30, 0, {});
+  const cam = new THREE.PerspectiveCamera(26, 3 / 4, .1, 20); cam.position.set(0, .7, 3.1); cam.lookAt(0, .62, 0);
+  const W = 192, H = 256, out = document.createElement('canvas'); out.width = W; out.height = H; const c2 = out.getContext('2d');
+  const size = new THREE.Vector2(); renderer.getSize(size); const pr = renderer.getPixelRatio(); renderer.setPixelRatio(1); renderer.setSize(W, H, false); renderer.shadowMap.enabled = false;
+  for (const s of SUITS) { f.dress(s.id); renderer.render(booth, cam); c2.clearRect(0, 0, W, H); c2.drawImage(renderer.domElement, 0, 0, W, H); thumbs[s.id] = out.toDataURL('image/jpeg', .85); }
+  renderer.shadowMap.enabled = true; renderer.setPixelRatio(pr); renderer.setSize(size.x, size.y, false); resize();
+  parent.add(f.root); f.root.position.copy(pos); f.root.rotation.y = rot;
+}
+// ---------- aerial picture map: a real top-down photo of the world ----------
+function aerialMap() {
+  const E = 125, cam = new THREE.OrthographicCamera(-E, E, E, -E, 1, 400); cam.position.set(0, 200, 0); cam.up.set(0, 0, -1); cam.lookAt(0, 0, 0);
+  const N = 640, out = document.createElement('canvas'); out.width = out.height = N; const c2 = out.getContext('2d');
+  const size = new THREE.Vector2(); renderer.getSize(size); const pr = renderer.getPixelRatio(); renderer.setPixelRatio(1); renderer.setSize(N, N, false);
+  const fog = scene.fog; scene.fog = null; const vis = [hero.fig.root, ...crews.map(c => c.fig.root), ...infected.map(i => i.fig.root)]; vis.forEach(o => o.visible = false);
+  const bg = scene.background; scene.background = new THREE.Color(0x9a8f78); light.sun.shadow.camera.left = -130; light.sun.shadow.camera.right = 130; light.sun.shadow.camera.top = 130; light.sun.shadow.camera.bottom = -130; light.sun.shadow.camera.updateProjectionMatrix(); light.sun.position.set(-40, 120, 30); light.sun.target.position.set(0, 0, 0); light.sun.target.updateMatrixWorld();
+  renderer.render(scene, cam); c2.drawImage(renderer.domElement, 0, 0, N, N);
+  c2.fillStyle = 'rgba(40,30,15,.12)'; c2.fillRect(0, 0, N, N);
+  scene.fog = fog; scene.background = bg; vis.forEach(o => o.visible = true);
+  const R = isMobile ? 22 : 30, sc = light.sun.shadow.camera; sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.updateProjectionMatrix();
+  renderer.setPixelRatio(pr); renderer.setSize(size.x, size.y, false); resize();
+  return out.toDataURL('image/jpeg', .82);
+}
+function updateSun() { const p = hero.pos; light.sun.position.set(p.x - 30, p.y + 60, p.z + 25); light.sun.target.position.set(p.x, p.y, p.z); light.sun.target.updateMatrixWorld(); }
+
+// ---------- actions ----------
+function nearWardrobe() { return area.wardrobes.some(w => Math.hypot(hero.pos.x - w.x, hero.pos.z - w.z) < w.r); }
+function wear(id, silent) {
+  hero.wear(id); save.suit = id; save.write(); UI.setSuitBadge(thumbs[id], SUIT[id].icon); UI.markWorn(id);
+  if (!silent) { Sfx.zip(); Narrator.play('suit_' + id, { prio: 5 }); }
+}
+const api = {
+  wear(id) { if (!nearWardrobe()) { UI.closeWardrobe(); Narrator.play('suit_far', { prio: 5 }); return; } wear(id); setTimeout(() => UI.closeWardrobe(), 700); },
+  openWardrobe() { if (activeGame) return; if (!nearWardrobe()) { Narrator.play('suit_far', { prio: 5 }); UI.flash('hanger', '#f4d21b'); return; } UI.openWardrobe(hero.suit); Narrator.play('wardrobe', { prio: 3 }); },
+  openMap() { if (activeGame) activeGame.stop(ctx, true); UI.openMap(hero.pos); Narrator.play('map_open', { prio: 3 }); },
+  replay() { Narrator.replay(); },
+  // glide to a place; restricted places stop at the gate you still need a better suit for
+  travel(x, z, what) {
+    UI.closeMap(); let tx = x, tz = z, face = null;
+    const d = Math.hypot(x, z);
+    for (const r of RINGS) if (d < r.r && hero.level < r.level && Math.hypot(hero.pos.x, hero.pos.z) > r.r - 1) { tx = 0; tz = r.r + 5; face = Math.PI; break; }
+    // already inside a deeper ring and target outside: fine (walk-out is always allowed)
+    UI.fade(true); Sfx.whir();
+    setTimeout(() => { hero.place(tx, tz, face ?? Math.atan2(-tx, -tz + 0.0001)); controls.snapBehind(hero.heading); S.zoneCheck = true; for (const k in S.warned) S.warned[k] = -1e9; grass.update(0, hero.pos); setTimeout(() => UI.fade(false), 120); }, 450);
+  },
+};
+UI.api = api;
+
+// ---------- main loop ----------
+const clock = new THREE.Clock(); let fpsAcc = 0, fpsN = 0, fpsT = 0;
+function loop() {
+  requestAnimationFrame(loop);
+  const dt = Math.min(.05, clock.getDelta()); S.t += dt;
+  const overlay = UI.wardrobeOpen() || $('#mapov').classList.contains('on') || !started;
+  controls.enabled = !overlay;
+  const w = controls.wish();
+  hero.update(dt, overlay ? 0 : w.x, overlay ? 0 : w.z, Sfx);
+  controls.update(dt, hero);
+  grass.update(dt, hero.pos); updateSun();
+  for (const g of gates) g.update(dt);
+  zones(dt); people(dt); games(dt);
+  renderer.render(scene, camera);
+  // adaptive resolution for phones
+  fpsAcc += dt; fpsN++; fpsT += dt;
+  if (fpsT > 2.5) { const fps = fpsN / fpsAcc; window.__fps = fps; if (fps < 38 && dpr > 1) { dpr = Math.max(1, dpr - .2); renderer.setPixelRatio(dpr); resize(); } else if (fps > 57 && dpr < MAX_DPR - .01 && isMobile) { dpr = Math.min(MAX_DPR, dpr + .1); renderer.setPixelRatio(dpr); resize(); } fpsAcc = fpsN = fpsT = 0; }
+}
+
+function zones(dt) {
+  const p = hero.pos, z = zoneAt(p.x, p.z);
+  // atmosphere: deeper = foggier, greener, darker, a low hum under the wind
+  const dp = depthAt(p.x, p.z); S.depth += (dp - S.depth) * (1 - Math.exp(-dt * 1.2)); const k = S.depth;
+  scene.fog.density = .0085 + k * .028; scene.fog.color.setRGB(.706 - k * .2, .702 - k * .17, .671 - k * .2);
+  light.sun.intensity = 1.7 - k * .85; light.hemi.intensity = .55 - k * .2; scene.backgroundIntensity = .75 - k * .4; scene.environmentIntensity = .75 - k * .3;
+  Sfx.setAmbience(.22 - k * .08, k * .5); if (k > .35 && Math.random() < dt * .05 * k) Sfx.creak();
+  UI.setZone(z.id === 'safe' ? '#7fcf5a' : RINGS.find(r => r.id === z.id).color, k, S.infected);
+  if (z.id !== S.zone) { if (z.id !== 'safe' && !S.saidZone[z.id] && started) { S.saidZone[z.id] = true; Narrator.play('zone_' + z.id, { prio: 2, queue: true }); } S.zone = z.id; }
+  // gates + crew
+  let bubble = null;
+  RINGS.forEach((r, i) => {
+    const g = gates[i], crew = crews[i], dg = Math.hypot(p.x - r.gate[0], p.z - r.gate[1]), inside = Math.hypot(p.x, p.z) < r.r;
+    if (dg < 8) {
+      if (inside || hero.level >= r.level) {
+        if (!g.isOpen) { g.open(true); g.isOpen = true; Sfx.whir(); }
+        if (!inside && !S.okSaid[r.id] && started) { S.okSaid[r.id] = true; Narrator.play('crew_ok_' + r.id, { prio: 4 }); }
+      } else {
+        if (g.isOpen !== false) { g.open(false); g.isOpen = false; }
+        crew.warn(p);
+        if (S.t - (S.warned[r.id] ?? -1e9) > 14 && started) { S.warned[r.id] = S.t; Narrator.play('crew_need_' + r.id, { prio: 6 }); }
+        bubble = { crew, r };
+      }
+    } else if (dg > 14) { S.okSaid[r.id] = false; if (dg > 20) S.warned[r.id] = -1e9; if (g.isOpen) { g.open(false); g.isOpen = false; } }
+  });
+  if (bubble) {
+    const v = new THREE.Vector3().copy(bubble.crew.pos).add(new THREE.Vector3(0, 2.25, 0)).project(camera);
+    UI.bubble(v.z < 1, (v.x * .5 + .5) * innerWidth, (-v.y * .5 + .5) * innerHeight, thumbs[bubble.r.id], bubble.r.color);
+  } else UI.bubble(false);
+}
+
+function people(dt) {
+  const p = hero.pos;
+  for (const c of crews) { const d = c.pos.distanceTo(camera.position); c.fig.root.visible = d < 60; if (d < 60) c.update(dt, p); }
+  let closest = 1e9;
+  for (const z of infected) { const d = z.pos.distanceTo(camera.position); z.fig.root.visible = d < 48; if (d > 48) continue; const hd = z.update(dt, p); closest = Math.min(closest, hd); }
+  if (!started) return;
+  if (closest < 16 && S.t - S.zombieSaid > 180) { S.zombieSaid = S.t; Narrator.play('zombie_near', { prio: 2, queue: true }); }
+  if (closest < 2.8) {
+    if (hero.level >= 3) { if (S.t - S.safeSaid > 60) { S.safeSaid = S.t; Narrator.play('safe_suit', { prio: 4 }); } }
+    else if (!S.infected) { S.exposure += dt; if (S.exposure > 1.2) { S.infected = true; S.remind = 0; Narrator.play('infected', { prio: 7 }); Sfx.tone(220, .8, { g: .12, slide: .5 }); } }
+  } else S.exposure = Math.max(0, S.exposure - dt * .5);
+  if (S.infected) {
+    S.remind += dt; if (S.remind > 45) { S.remind = 0; Narrator.play('infected_remind', { prio: 3 }); }
+    const m = area.medic; if (Math.hypot(p.x - m.x, p.z - m.z) < m.r) { S.infected = false; Narrator.play('cured', { prio: 7 }); Sfx.chime(); UI.celebrate(); }
+  }
+}
+
+function games(dt) {
+  const p = hero.pos;
+  for (const g of GAMES) g.update(dt, ctx);
+  if (activeGame || !started) return;
+  let offer = null;
+  for (const g of GAMES) {
+    const d = Math.hypot(p.x - g.pos.x, p.z - g.pos.z);
+    if (d < g.radius) {
+      offer = g;
+      if (!S.near[g.id]) { S.near[g.id] = true; if (g.soon) g.start(ctx); else Narrator.play(g.narr, { prio: 3 }); }
+    } else if (d > g.radius + 4) S.near[g.id] = false;
+  }
+  const ward = nearWardrobe();
+  if (offer && !offer.soon) UI.setAction({ icon: 'play', color: offer.color, onTap: () => { if (offer.start(ctx)) activeGame = offer; } });
+  else if (ward) { UI.setAction({ icon: 'hanger', color: '#f4d21b', onTap: () => api.openWardrobe() }); if (!S.nearWard) { S.nearWard = true; $('#suitbtn').classList.add('pulse'); } }
+  else { UI.clearAction(); if (S.nearWard) { S.nearWard = false; $('#suitbtn').classList.remove('pulse'); } }
+}
+
+// ---------- start ----------
+$('#enter').addEventListener('click', () => {
+  Narrator.unlock(); Sfx.unlock(); started = true;
+  $('#intro').classList.add('gone'); setTimeout(() => $('#intro').remove(), 900);
+  setTimeout(() => Narrator.play('welcome', { prio: 2 }), 400);
+});
+build().catch(e => { console.error(e); loadState.dataset.t = 'Error: ' + e.message; });
+
+// test hooks (headless screenshots)
+window.__game = {
+  get hero() { return hero; }, controls, camera, scene, UI, api, GAMES, S, get crews() { return crews; }, get infected() { return infected; },
+  teleport(x, z, h = 0) { hero.place(x, z, h); controls.snapBehind(h); grass.update(0, hero.pos); },
+  wear: (id) => wear(id, true), start() { $('#enter').click(); },
+  startGame(id) { const g = GAMES.find(g => g.id === id); if (g.start(ctx)) activeGame = g; return g; },
+  get active() { return activeGame; }, ctx, get info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, dpr: renderer.getPixelRatio() }; }, dig() { activeGame && activeGame.dig && activeGame.dig(ctx); },
+};
