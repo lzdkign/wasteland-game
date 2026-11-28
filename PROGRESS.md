@@ -286,7 +286,42 @@ stars stay intact.
 - Screenshots: `/workspace/wasteland-game-shots/v12-geiger-count.png`, `v12-firefly-count.png`,
   `v12-firefly-add.png`, `v12-soup-spell.png`, `v12-radio-letter.png`.
 
+## v0.13 — kindergarten easing: adaptive math, letter sounds, slower Simon (Nov 28, 2026)
+Make the five camp games easier for kindergarten, then let math grow gently as the child
+gets answers right. Wrong taps still never end a game. First-win missions and stars stay
+intact. Hints come sooner (about 7 seconds of idle); after two misses the right button
+lights up. Number and letter buttons are bigger, with only 2–3 choices on screen.
+
+- Math starts easy, then steps up: Geiger Hunt still digs up 3 crates, but now you count
+  1–5 stars with 3 big number choices. After clean answers the amounts grow toward 10
+  (then drop back if you miss twice). Firefly Meadow still catch-then-ask, now three
+  questions a round: first "how many did you just catch?" (3, later 4 or 5), then +1
+  (3+1) with firefly pictures you can count, then, if you're doing well, adding within
+  10 (3+2, 4+2) or a simple take-away (5−1). Pictures always sit above the 3 number
+  buttons. A miss on a question keeps you at the same skill; two misses drop you back.
+  First win: Geiger 5+5+5+15=30; Firefly 2 per fly + 5 per question + 20 bonus (about
+  35–47) and a star each.
+- Words stay very simple — no full word spelling. Feel-Better Soup is letter sounds
+  ("hear /m/, tap M") and letter matching (tap the same letter), 3 rounds, 3 letter
+  cards. Each correct letter drops an ingredient in; then stir the pot as before.
+  Radio Tower Echo stays first sound to letter, now 2–3 choices, and the animal
+  picture is always on screen. First win: Soup 5 per letter + 30 bonus = 45; Radio
+  10 per tune + 20 bonus = 50.
+- Bunker Buttons stays Simon/memory. Patterns are shorter (2, 2, 3, 3) and slower,
+  and even slower after two misses. After two misses, or 7 quiet seconds, the next
+  button lights up. First win: 5 per round + 30 bonus = 50. Also restored the missing
+  walk-up line `game_bunker` (audio was already on disk; the line had dropped out of
+  data.js in v0.12).
+- Voice: new and changed lines recorded with George and Chris (ElevenLabs) — praise
+  ("Yes!" / "Super!" / "Wow!"), Firefly +1 / +2 / take-away questions, Soup letter
+  sounds and letter matches, Radio first-sound wording. Shared helper `js/games/easy.js`.
+- Tests: `tools/geiger.mjs`, `tools/firefly.mjs`, `tools/soup.mjs`, `tools/radio.mjs`,
+  `tools/bunker.mjs` (all PASS). Screenshots:
+  `/workspace/wasteland-game-shots/v13-geiger-count.png`, `v13-firefly-count.png`,
+  `v13-firefly-add.png`, `v13-soup-letter.png`, `v13-radio-letter.png`,
+  `v13-bunker-panel.png`.
+
 ## NEXT
-Spelling/math conversion is shipped. Bunker Buttons stays Simon/memory. Nothing else is queued
+Kindergarten easing is shipped. Bunker Buttons stays Simon/memory. Nothing else is queued
 from this batch.
 

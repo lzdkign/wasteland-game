@@ -32,32 +32,35 @@ await E(() => document.querySelector('#action').click()); await W(600);
 ok('tap play -> radio panel', await E(() => document.querySelector('#radioov').classList.contains('on')));
 ok('intro narrated', (await E(() => window.__game.ctx.Narrator.id)) === 'radio_intro');
 let b = await waitState('tune'); ok('time to tune the knob', b.state === 'tune' && b.want >= 0 && !b.locked, JSON.stringify(b));
-if (process.env.SHOTS) await page.screenshot({ path: `${OUT}/v12-radio-tune.png` });
+if (process.env.SHOTS) await page.screenshot({ path: `${OUT}/v13-radio-tune.png` });
 const before = b.station, tgt = b.target;
 b = await tuneIn();
 ok('turning the knob until the sound is clear', b.locked && (b.state === 'guess' || b.state === 'tune') && b.station === b.target, JSON.stringify({ before, tgt, ...b }));
 b = await waitState('guess', 20000);
 ok('then tap the first letter of the word', b.state === 'guess' && b.locked && b.wantLetter, JSON.stringify(b));
-if (process.env.SHOTS) await page.screenshot({ path: `${OUT}/v12-radio-letter.png` });
-const wrong = b.wantLetter === 'C' ? 'P' : 'C';
+if (process.env.SHOTS) await page.screenshot({ path: `${OUT}/v13-radio-letter.png` });
+ok('animal picture is showing', await E(() => document.querySelector('#radioov .rd-pic').classList.contains('on') && !!document.querySelector('#radioov .rd-pic img').src));
+const rletters = await E(() => [...document.querySelectorAll('#radioov .let-btn')].map(el => el.dataset.letter));
+ok('2-3 letter choices', rletters.length >= 2 && rletters.length <= 3 && rletters.includes(b.wantLetter), JSON.stringify(rletters));
+const wrong = rletters.find(L => L !== b.wantLetter);
 await page.click(`#radioov .let-btn[data-letter="${wrong}"]`, { force: true }); await W(400);
 const w = await R();
 ok('wrong letter -> oops line, no game over', (w.state === 'oops' || w.state === 'guess') && w.narr === 'radio_oops' && w.active && w.round === 0, JSON.stringify(w));
 b = await waitState('guess', 20000);
 ok('asked to listen again', b.state === 'guess' && b.misses >= 1, JSON.stringify(b));
 await page.click(`#radioov .let-btn[data-letter="${b.wantLetter}"]`, { force: true }); await W(400);
-for (let r = 0; r < 4; r++) {
+for (let r = 0; r < 2; r++) {
   b = await tuneIn();
   b = await waitState('guess', 20000); if (b.state !== 'guess') break;
   await page.click(`#radioov .let-btn[data-letter="${b.wantLetter}"]`, { force: true }); await W(280);
 }
 { const t0 = Date.now(); while (Date.now() - t0 < 20000 && (await R()).state !== 'win') await W(200); }
 const mid = await R();
-ok('points: 5 per word + 25 bonus = 50, counts as a mission', mid.state === 'win' && mid.pts === 50 && mid.mission && mid.pips === 5, JSON.stringify(mid));
+ok('points: 10 per word + 20 bonus = 50, counts as a mission', mid.state === 'win' && mid.pts === 50 && mid.mission && mid.pips === 3, JSON.stringify(mid));
 { const t0 = Date.now(); while (Date.now() - t0 < 12000 && (await R()).narr !== 'radio_win') await W(200); }
 const after = await R();
 ok('win line plays', after.narr === 'radio_win', JSON.stringify(after));
-if (process.env.SHOTS) await page.screenshot({ path: `${OUT}/v12-radio-win.png` });
+if (process.env.SHOTS) await page.screenshot({ path: `${OUT}/v13-radio-win.png` });
 { const t0 = Date.now(); while (Date.now() - t0 < 20000 && (await R()).active) await W(300); }
 const end = await R();
 ok('game ends + panel closes', !end.active && !end.ov, JSON.stringify(end));

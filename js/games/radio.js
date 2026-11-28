@@ -8,6 +8,7 @@ import { prop } from '../build.js';
 import { heightAt, world } from '../world.js';
 import { M } from '../materials.js';
 import { iconURL } from '../icons.js';
+import { HINT_T, threeLetters, praise } from './easy.js';
 
 const pos = { x: 36, z: -30 };
 const ANIMALS = [
@@ -17,7 +18,7 @@ const ANIMALS = [
   { id: 'frog', letter: 'F', col: '#b8e05a' },
 ];
 const LETTERS = ['C', 'O', 'D', 'F', 'P', 'S'];
-const STEPS = 5, ROUNDS = 5, sleep = ms => new Promise(r => setTimeout(r, ms));
+const STEPS = 5, ROUNDS = 3, sleep = ms => new Promise(r => setTimeout(r, ms));
 
 function rustURL() {
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512; const c = cv.getContext('2d');
@@ -57,24 +58,24 @@ export default {
         <button class="rd-dir rd-up" aria-label="Higher"><img src="${iconURL('tuneup', { col: '#161616', bg: '#f4d21b', size: 160 })}" alt=""></button>
       </div>
       <div class="rd-dots">${'<i></i>'.repeat(STEPS)}</div>
-      <div class="rd-pic"><img alt=""></div>
-      <div class="rd-grid">${LETTERS.map(L => `<button class="let-btn" data-letter="${L}" aria-label="${L}">${L}</button>`).join('')}</div>
+      <div class="rd-pic on"><img alt=""></div>
+      <div class="rd-grid"></div>
     </div>`;
     document.body.appendChild(ov);
     ov.querySelector('.rd-panel').style.backgroundImage = `url(${rustURL()})`;
     this.knob = ov.querySelector('.rd-knob');
     this.dots = [...ov.querySelectorAll('.rd-dots i')];
     this.pips = [...ov.querySelectorAll('.rd-pips i')];
-    this.btns = [...ov.querySelectorAll('.let-btn')]; this.picImg = ov.querySelector('.rd-pic img');
+    this.grid = ov.querySelector('.rd-grid'); this.picImg = ov.querySelector('.rd-pic img');
     ov.querySelector('.rd-down').addEventListener('pointerdown', e => { e.preventDefault(); this.tune(-1); });
     ov.querySelector('.rd-up').addEventListener('pointerdown', e => { e.preventDefault(); this.tune(1); });
     ov.querySelector('.rd-listen').addEventListener('pointerdown', e => { e.preventDefault(); this.listen(); });
-    this.btns.forEach(el => el.addEventListener('pointerdown', e => { e.preventDefault(); this.guess(el.dataset.letter); }));
+    this.grid.addEventListener('pointerdown', e => { const b = e.target.closest('.let-btn'); if (!b) return; e.preventDefault(); this.guess(b.dataset.letter); });
   },
   start(ctx) {
     this.active = true; this.round = 0; this.used = []; this.state = 'intro'; this.misses = 0; this.idle = 0; this.token = (this.token || 0) + 1; this.want = -1; this.wantLetter = ''; this.station = 0; this.target = 0; this.locked = false; this.won = false;
-    this.marker.visible = false; this.ov.classList.add('on', 'tune'); this.ov.classList.remove('locked', 'win'); this.picImg.removeAttribute('src'); this.ov.querySelector('.rd-pic').classList.remove('on');
-    this.pips.forEach(p => p.classList.remove('on')); this.btns.forEach(b => b.classList.remove('lit', 'nope', 'hint'));
+    this.marker.visible = false; this.ov.classList.add('on', 'tune'); this.ov.classList.remove('locked', 'win'); this.ov.querySelector('.rd-pic').classList.add('on'); this.askMiss = 0;
+    this.pips.forEach(p => p.classList.remove('on')); this.btns && this.btns.forEach(b => b.classList.remove('lit', 'nope', 'hint'));
     ctx.ui.clearAction(); ctx.ui.setExit(() => this.stop(ctx, true));
     this.plays = (this.plays || 0) + 1;
     ctx.Narrator.play(this.plays > 1 || ctx.points.has('radio_win') ? 'radio_again' : 'radio_intro', { prio: 5 });
@@ -85,7 +86,10 @@ export default {
   async flow(tok) { await this.waitVoice(tok); if (tok !== this.token) return; this.next(tok); },
   next(tok) {
     let k; do { k = Math.floor(Math.random() * ANIMALS.length); } while (this.used.length && this.used[this.used.length - 1] === k && ANIMALS.length > 1);
-    this.used.push(k); this.want = k; this.wantLetter = ANIMALS[k].letter; this.locked = false;
+    this.used.push(k); this.want = k; this.wantLetter = ANIMALS[k].letter; this.locked = false; this.askMiss = 0;
+    const a = ANIMALS[k];
+    this.picImg.src = iconURL(a.id, { col: a.col, size: 200 }); this.ov.querySelector('.rd-pic').classList.add('on');
+    this.dealLetters(this.wantLetter);
     this.target = Math.floor(Math.random() * STEPS);
     let st; do { st = Math.floor(Math.random() * STEPS); } while (st === this.target);
     this.station = st;
@@ -108,9 +112,18 @@ export default {
     this.ov.classList.add('play'); clearTimeout(this._playT); this._playT = setTimeout(() => this.ov.classList.remove('play'), 900);
   },
   listen() { if (!this.active || this.state === 'intro' || this.state === 'win' || this.state === 'off') return; this.idle = 0; this.ctx.Sfx.click(); this.hear(); },
+  dealLetters(want) {
+    const letters = threeLetters(want, 'CODFPSBM');
+    this.grid.innerHTML = letters.map(L => `<button class="let-btn" data-letter="${L}" aria-label="${L}">${L}</button>`).join('');
+    this.btns = [...this.grid.querySelectorAll('.let-btn')];
+  },
+  hintAnswer() {
+    const btn = this.grid.querySelector(`.let-btn[data-letter="${this.wantLetter}"]`);
+    if (btn) { btn.classList.add('hint'); setTimeout(() => btn.classList.remove('hint'), 2800); }
+  },
   askTune(tok) {
     this.state = 'tune'; this.idle = 0; this.beat = 0; this.hinted = false; this.paint();
-    this.btns.forEach(b => b.classList.remove('lit', 'nope', 'hint')); this.ov.querySelector('.rd-pic').classList.remove('on');
+    this.btns && this.btns.forEach(b => b.classList.remove('lit', 'nope', 'hint')); this.ov.querySelector('.rd-pic').classList.add('on');
     this.ctx.Narrator.play('radio_tune', { prio: 5 });
     this.hear();
   },
@@ -144,25 +157,26 @@ export default {
     }
     if (this.state !== 'guess') return;
     if (L !== this.wantLetter) {
-      this.state = 'oops'; this.misses++; this.ctx.Sfx.tone(180, .3, { g: .12, type: 'sine', slide: .7 });
+      this.state = 'oops'; this.misses++; this.askMiss++; this.ctx.Sfx.tone(180, .3, { g: .12, type: 'sine', slide: .7 });
       if (el) { el.classList.add('nope'); setTimeout(() => el.classList.remove('nope'), 500); }
       this.ctx.Narrator.play('radio_oops', { prio: 5 }); this.hear();
+      if (this.askMiss >= 2) this.hintAnswer();
       (async () => { await this.waitVoice(tok, 6000); if (tok === this.token) { this.state = 'guess'; this.idle = 0; this.ctx.Narrator.play('radio_w_' + ANIMALS[this.want].id, { prio: 4 }); } })();
       return;
     }
     this.state = 'done'; this.ctx.Sfx.chime();
     this.pips[this.round].classList.add('on');
     const a = ANIMALS[this.want];
-    this.ctx.points.add('radio_r' + (this.round + 1), 5, null, { icon: a.id, color: a.col });
+    this.ctx.points.add('radio_r' + (this.round + 1), 10, null, { icon: a.id, color: a.col });
     this.round++;
     if (this.round >= ROUNDS) return this.win(tok);
-    this.ctx.Narrator.play(['radio_good1', 'radio_good2', 'radio_good3', 'radio_good2'][Math.min(3, this.round - 1)], { prio: 5 });
+    this.ctx.Narrator.play(praise(this.round - 1), { prio: 5 });
     (async () => { await this.waitVoice(tok, 6000); if (tok === this.token) this.next(tok); })();
   },
   async win(tok) {
     const ctx = this.ctx; this.state = 'win'; this.won = true; this.ov.classList.add('win'); this.ov.classList.remove('tune', 'locked');
     ctx.Sfx.static(false);
-    const first = ctx.points.add('radio_win', 25, null, { icon: 'radio', color: '#b48cf0' });
+    const first = ctx.points.add('radio_win', 20, null, { icon: 'radio', color: '#b48cf0' });
     if (!first) ctx.points.add('radio_win_' + Date.now(), 10, null, { icon: 'radio', color: '#b48cf0' });
     if (ctx.ranks) ctx.ranks.mission('radio');
     ctx.save.stars = (ctx.save.stars || 0) + 1; ctx.save.write();
@@ -174,7 +188,7 @@ export default {
   stop(ctx, early) {
     if (!this.active) return; this.active = false; this.token++; this.state = 'off';
     this.ov.classList.remove('on', 'tune', 'locked', 'win', 'play'); this.marker.visible = true; ctx.ui.setExit(null);
-    this.btns.forEach(b => b.classList.remove('lit', 'nope', 'hint')); this.ov.querySelectorAll('.rd-dir').forEach(b => b.classList.remove('hint'));
+    this.btns && this.btns.forEach(b => b.classList.remove('lit', 'nope', 'hint')); this.ov.querySelectorAll('.rd-dir').forEach(b => b.classList.remove('hint'));
     ctx.Sfx.static(false);
     if (early) ctx.Narrator.play('radio_bye', { prio: 6 });
     ctx.gameEnded(this);
@@ -188,7 +202,7 @@ export default {
       this.idle += dt; this.beat = (this.beat || 0) + dt;
       if (this.state === 'tune' && !this.locked && this.beat > 2.4) { this.beat = 0; this.hear(); }
     }
-    if ((this.state === 'tune' || this.state === 'guess') && this.idle > 12) {
+    if ((this.state === 'tune' || this.state === 'guess') && this.idle > HINT_T) {
       this.idle = 0; ctx.Narrator.play('radio_hint', { prio: 4 }); this.hinted = true; this.paint();
       if (this.state === 'tune' && this.station !== this.target) {
         const dir = this.target > this.station ? 1 : -1;

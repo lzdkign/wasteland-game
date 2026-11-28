@@ -1,12 +1,13 @@
 // FEEL-BETTER SOUP (working): at the medic tent, a Level A medic is cooking get-well soup (concept 05b5).
-// Kids who can't read see a picture, hear a 3-letter word, and spell it with letter cards.
-// 5 words, then a stir with a big spoon. Mistakes are gentle ("not that letter"). The patient on the
+// Kids who can't read hear a letter sound or see a letter, and tap the matching letter (2–3 big choices).
+// 3 letters, each drops an ingredient in the pot, then a stir. Mistakes are gentle. The patient on the
 // cot feels better at the end. Points go into the star counter; the first win counts as a rank mission.
 import * as THREE from 'three';
 import { beacon } from './marker.js';
 import { heightAt, world } from '../world.js';
 import { M } from '../materials.js';
 import { iconURL } from '../icons.js';
+import { HINT_T, threeLetters, praise } from './easy.js';
 import { prop } from '../build.js';
 
 const pos = { x: -15.5, z: 87.5 }, mapAt = { mx: -38, mz: 92 };
@@ -18,7 +19,7 @@ const VEG = [
   { id: 'potato', col: '#c9a06a', hex: 0xc9a06a },
   { id: 'greens', col: '#2f8a3a', hex: 0x2f8a3a },
 ];
-const ROUNDS = 5, sleep = ms => new Promise(r => setTimeout(r, ms));
+const ROUNDS = 3, LETTERS = ['M', 'S', 'A', 'T', 'P', 'B', 'D', 'C', 'O', 'G'], sleep = ms => new Promise(r => setTimeout(r, ms));
 
 function woodURL() {
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512; const c = cv.getContext('2d');
@@ -136,15 +137,13 @@ export default {
     // overlay: wood table, word picture, letter slots + letter cards, stir spoon
     const ov = this.ov = document.createElement('div'); ov.id = 'soupov';
     ov.innerHTML = `<div class="sp-panel">
-      <div class="sp-top"><div class="sp-need"><img alt=""></div><div class="sp-pips">${'<i></i>'.repeat(ROUNDS)}</div></div>
-      <div class="sp-slots"><b></b><b></b><b></b></div>
+      <div class="sp-top"><div class="sp-need"><img alt=""><b class="sp-letter"></b></div><div class="sp-pips">${'<i></i>'.repeat(ROUNDS)}</div></div>
       <div class="sp-grid"></div>
       <button class="sp-stir" aria-label="Stir"><img src="${iconURL('spoon', { col: '#161616', bg: '#f4d21b', size: 160 })}" alt=""></button>
     </div>`;
     document.body.appendChild(ov);
     ov.querySelector('.sp-panel').style.backgroundImage = `url(${woodURL()})`;
     this.grid = ov.querySelector('.sp-grid');
-    this.slots = [...ov.querySelectorAll('.sp-slots b')];
     this.grid.addEventListener('pointerdown', e => {
       const b = e.target.closest('.let-btn'); if (!b) return;
       e.preventDefault(); this.press(b.dataset.letter);
@@ -154,9 +153,9 @@ export default {
     this.pics = {}; WORDS.forEach(w => this.pics[w.id] = wordPic(w.id));
   },
   start(ctx) {
-    this.active = true; this.round = 0; this.used = []; this.state = 'intro'; this.misses = 0; this.idle = 0; this.token = (this.token || 0) + 1; this.want = -1; this.typed = 0; this.word = null; this.nextLetter = '';
+    this.active = true; this.round = 0; this.used = []; this.state = 'intro'; this.misses = 0; this.askMiss = 0; this.idle = 0; this.token = (this.token || 0) + 1; this.want = -1; this.wantLetter = ''; this.kind = 'sound';
     this.marker.visible = false; this.ov.classList.add('on'); this.ov.classList.remove('stir', 'boil');
-    this.ov.querySelectorAll('.sp-pips i').forEach(p => p.classList.remove('on')); this.slots.forEach(s => { s.textContent = ''; s.classList.remove('on'); }); this.grid.innerHTML = '';
+    this.ov.querySelectorAll('.sp-pips i').forEach(p => p.classList.remove('on')); this.grid.innerHTML = ''; this.ov.querySelector('.sp-letter').textContent = ''; this.ov.querySelector('.sp-need').classList.remove('match');
     ctx.ui.clearAction(); ctx.ui.setExit(() => this.stop(ctx, true));
     this.plays = (this.plays || 0) + 1;
     ctx.Narrator.play(this.plays > 1 || ctx.points.has('soup_win') ? 'soup_again' : 'soup_intro', { prio: 5 });
@@ -166,27 +165,31 @@ export default {
   async waitVoice(tok, max = 16000) { const t0 = performance.now(); await sleep(300); while (this.ctx.Narrator.busy() && performance.now() - t0 < max) { await sleep(120); if (tok !== this.token) return; } },
   async flow(tok) { await this.waitVoice(tok); if (tok !== this.token) return; this.next(tok); },
   next(tok) {
-    let k; do { k = Math.floor(Math.random() * WORDS.length); } while (this.used.includes(k));
-    this.used.push(k); this.want = k; this.word = WORDS[k]; this.typed = 0;
-    this.nextLetter = this.word.word[0]; this.ask(tok);
+    let L; do { L = LETTERS[Math.floor(Math.random() * LETTERS.length)]; } while (this.used.includes(L));
+    this.used.push(L); this.wantLetter = this.nextLetter = L; this.want = LETTERS.indexOf(L);
+    this.kind = (this.round + this.used.length) % 2 ? 'sound' : 'match'; // first question is sound
+    if (this.used.length === 1) this.kind = 'sound';
+    this.ask(tok);
   },
-  dealLetters(word) {
-    const need = [...word];
-    const pool = [...ABC].filter(ch => !need.includes(ch));
-    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-    const letters = [...new Set(need), ...pool.slice(0, 3)];
-    for (let i = letters.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [letters[i], letters[j]] = [letters[j], letters[i]]; }
+  dealLetters(want) {
+    const letters = threeLetters(want);
     this.grid.innerHTML = letters.map(L => `<button class="let-btn" data-letter="${L}" aria-label="${L}">${L}</button>`).join('');
     this.btns = [...this.grid.querySelectorAll('.let-btn')];
   },
+  hintAnswer() {
+    const btn = this.grid.querySelector(`.let-btn[data-letter="${this.wantLetter}"]`);
+    if (btn) { btn.classList.add('hint'); setTimeout(() => btn.classList.remove('hint'), 2800); }
+  },
   async ask(tok) {
-    this.state = 'ask'; this.idle = 0; this.typed = 0; this.nextLetter = this.word.word[0];
-    this.ov.classList.remove('stir');
-    this.needImg.src = this.pics[this.word.id]; this.ov.querySelector('.sp-need').classList.add('on');
-    this.slots.forEach(s => { s.textContent = ''; s.classList.remove('on'); });
-    this.dealLetters(this.word.word);
-    this.ctx.Narrator.play('soup_need_' + this.word.id, { prio: 5 });
-    if (this.round === 0 && this.misses === 0 && this.used.length === 1) { await this.waitVoice(tok, 8000); if (tok !== this.token) return; this.ctx.Narrator.play('soup_turn', { prio: 4, queue: true }); }
+    this.state = 'ask'; this.idle = 0; this.askMiss = 0; this.ov.classList.remove('stir');
+    const need = this.ov.querySelector('.sp-need'), letter = this.ov.querySelector('.sp-letter');
+    need.classList.add('on'); need.classList.toggle('match', this.kind === 'match');
+    if (this.kind === 'match') { letter.textContent = this.wantLetter; this.needImg.removeAttribute('src'); this.needImg.style.display = 'none'; }
+    else { letter.textContent = ''; this.needImg.style.display = ''; this.needImg.src = iconURL('speaker', { col: '#f4d21b', size: 200 }); }
+    this.dealLetters(this.wantLetter);
+    const line = (this.kind === 'match' ? 'soup_match_' : 'soup_snd_') + this.wantLetter.toLowerCase();
+    this.ctx.Narrator.play(line, { prio: 5 });
+    if (this.round === 0 && this.askMiss === 0 && this.used.length === 1) { await this.waitVoice(tok, 8000); if (tok !== this.token) return; this.ctx.Narrator.play('soup_turn', { prio: 4, queue: true }); }
     this.state = 'input'; this.idle = 0;
   },
   press(L) {
@@ -194,26 +197,21 @@ export default {
     this.idle = 0; const tok = this.token; this.ctx.Sfx.click();
     const el = this.grid.querySelector(`.let-btn[data-letter="${L}"]`);
     if (el) { el.classList.add('lit'); setTimeout(() => el.classList.remove('lit'), 280); }
-    const need = this.word.word[this.typed];
-    if (L !== need) {
-      this.state = 'oops'; this.misses++; this.ctx.Sfx.tone(180, .3, { g: .12, type: 'sine', slide: .7 });
+    if (L !== this.wantLetter) {
+      this.state = 'oops'; this.misses++; this.askMiss++; this.ctx.Sfx.tone(180, .3, { g: .12, type: 'sine', slide: .7 });
       if (el) { el.classList.add('nope'); setTimeout(() => el.classList.remove('nope'), 500); }
       this.ctx.Narrator.play('soup_oops', { prio: 5 });
-      (async () => { await this.waitVoice(tok, 6000); if (tok === this.token) { this.state = 'input'; this.idle = 0; this.ctx.Narrator.play('soup_need_' + this.word.id, { prio: 4 }); } })();
+      if (this.askMiss >= 2) this.hintAnswer();
+      (async () => { await this.waitVoice(tok, 6000); if (tok === this.token) { this.state = 'input'; this.idle = 0; const line = (this.kind === 'match' ? 'soup_match_' : 'soup_snd_') + this.wantLetter.toLowerCase(); this.ctx.Narrator.play(line, { prio: 4 }); } })();
       return;
     }
-    this.slots[this.typed].textContent = L; this.slots[this.typed].classList.add('on');
-    this.typed++; this.nextLetter = this.word.word[this.typed] || '';
-    this.ctx.Sfx.tone(440 + this.typed * 120, .16, { g: .12, type: 'triangle' });
-    if (this.typed < 3) return;
-    // word complete
     this.state = 'done'; this.ctx.Sfx.burst({ dur: .18, f: 600, q: 1, g: .2 }); this.ctx.Sfx.tone(520, .2, { g: .1, slide: 1.4 });
     this.ov.classList.add('drop'); setTimeout(() => this.ov.classList.remove('drop'), 600);
     this.ov.querySelectorAll('.sp-pips i')[this.round].classList.add('on');
-    this.ctx.points.add('soup_r' + (this.round + 1), 5, null, { icon: 'soup', color: this.word.col });
-    this.round++; this.boil = Math.min(1, (this.boil || 0) + .2);
+    this.ctx.points.add('soup_r' + (this.round + 1), 5, null, { icon: 'soup', color: '#ff8a5c' });
+    this.round++; this.boil = Math.min(1, (this.boil || 0) + .3);
     if (this.round >= ROUNDS) return this.toStir(tok);
-    this.ctx.Narrator.play(['soup_good1', 'soup_good2', 'soup_good3', 'soup_good2'][Math.min(3, this.round - 1)], { prio: 5 });
+    this.ctx.Narrator.play(praise(this.round - 1), { prio: 5 });
     (async () => { await this.waitVoice(tok, 6000); if (tok === this.token) this.next(tok); })();
   },
   async toStir(tok) {
@@ -226,7 +224,7 @@ export default {
   },
   async win(tok) {
     const ctx = this.ctx; this.boil = 1;
-    const first = ctx.points.add('soup_win', 20, null, { icon: 'soup', color: '#ff8a5c' });
+    const first = ctx.points.add('soup_win', 30, null, { icon: 'soup', color: '#ff8a5c' });
     if (!first) ctx.points.add('soup_win_' + Date.now(), 5, null, { icon: 'soup', color: '#ff8a5c' });
     if (ctx.ranks) ctx.ranks.mission('soup');
     ctx.save.stars = (ctx.save.stars || 0) + 1; ctx.save.write();
@@ -239,7 +237,7 @@ export default {
   stop(ctx, early) {
     if (!this.active) return; this.active = false; this.token++; this.state = 'off';
     this.ov.classList.remove('on', 'stir', 'boil', 'drop'); this.marker.visible = true; ctx.ui.setExit(null);
-    this.grid.innerHTML = ''; this.slots.forEach(s => { s.textContent = ''; s.classList.remove('on'); }); this.ov.querySelector('.sp-stir').classList.remove('go');
+    this.grid.innerHTML = ''; this.ov.querySelector('.sp-letter').textContent = ''; this.ov.querySelector('.sp-stir').classList.remove('go');
     if (early) ctx.Narrator.play('soup_bye', { prio: 6 });
     ctx.gameEnded(this);
   },
@@ -252,12 +250,8 @@ export default {
     if (Math.hypot(ctx.hero.pos.x - pos.x, ctx.hero.pos.z - pos.z) > 22) return this.stop(ctx, true);
     if (this.state === 'input') {
       this.idle += dt;
-      if (this.idle > 12) {
-        this.idle = 0; ctx.Narrator.play('soup_hint', { prio: 4 });
-        const btn = this.grid.querySelector(`.let-btn[data-letter="${this.nextLetter}"]`);
-        if (btn) { btn.classList.add('hint'); setTimeout(() => btn.classList.remove('hint'), 2500); }
-      }
+      if (this.idle > HINT_T) { this.idle = 0; ctx.Narrator.play('soup_hint', { prio: 4 }); this.hintAnswer(); }
     }
-    if (this.state === 'stir' && (this.idle += dt) > 12) { this.idle = 0; ctx.Narrator.play('soup_stir', { prio: 4 }); }
+    if (this.state === 'stir' && (this.idle += dt) > HINT_T) { this.idle = 0; ctx.Narrator.play('soup_stir', { prio: 4 }); }
   },
 };

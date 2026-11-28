@@ -7,6 +7,7 @@ import { beacon } from './marker.js';
 import { heightAt, world } from '../world.js';
 import { M } from '../materials.js';
 import { iconURL } from '../icons.js';
+import { HINT_T } from './easy.js';
 import { BunkerHome } from './bunkerRoom.js';
 
 const pos = { x: -48, z: -28 };
@@ -16,7 +17,7 @@ const BTN = [
   { id: 'triangle', icon: 'triangle', col: '#e8b81c', hex: 0xe8b81c, face: '#fff2a8', f: 587 },
   { id: 'heart', icon: 'heart', col: '#2fa84a', hex: 0x2fa84a, face: '#b8ffb0', f: 784 },
 ];
-const LENGTHS = [2, 3, 4, 4, 5];
+const LENGTHS = [2, 2, 3, 3];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // grimy steel plate drawn once for the panel background
@@ -83,11 +84,12 @@ export default {
   },
   async show(tok) {
     this.state = 'show'; this.input = []; this.setBulb('red'); this.ov.classList.add('watch');
-    const on = this.misses >= 2 ? 750 : Math.max(420, 620 - this.round * 40), off = this.misses >= 2 ? 380 : 230;
+    const on = this.misses >= 2 ? 1100 : 900, off = this.misses >= 2 ? 550 : 450;
     await sleep(500);
     for (const k of this.seq) { if (tok !== this.token) return; this.light(k, on); await sleep(on + off); }
     if (tok !== this.token) return;
     this.ov.classList.remove('watch'); this.state = 'input'; this.idle = 0; this.setBulb('green'); this.ctx.Sfx.pop();
+    if (this.misses >= 2) this.hintNext();
     if (this.round === 0 && this.misses === 0) this.ctx.Narrator.play('bunker_turn', { prio: 4 });
   },
   light(k, ms) {
@@ -117,7 +119,7 @@ export default {
   },
   async win(tok) {
     const ctx = this.ctx; this.state = 'win'; this.setBulb('green');
-    const first = ctx.points.add('bunker_win', 25, null, { icon: 'bunker', color: '#5aa0e8' });
+    const first = ctx.points.add('bunker_win', 30, null, { icon: 'bunker', color: '#5aa0e8' });
     if (!first) ctx.points.add('bunker_win_' + Date.now(), 10, null, { icon: 'bunker', color: '#5aa0e8' });
     ctx.Narrator.play('bunker_win', { prio: 6 }); ctx.Sfx.win(); ctx.ui.celebrate(); ctx.save.stars = (ctx.save.stars || 0) + 1; ctx.save.bunkerOpen = true; ctx.save.write(); if (ctx.ranks) ctx.ranks.mission('bunker');
     for (let i = 0; i < 8; i++) { this.light(i % 4, 160); await sleep(180); }
@@ -148,6 +150,6 @@ export default {
     if (this.home) this.home.update(dt, ctx);
     if (!this.active) { if (!this.opening) { const k = Math.floor(performance.now() / 700) % 4; this.btn3d.forEach((m, i) => m.material.emissiveIntensity = i === k ? 1.6 : .25); } return; }
     if (Math.hypot(ctx.hero.pos.x - pos.x, ctx.hero.pos.z - pos.z) > 25) return this.stop(ctx, true);
-    if (this.state === 'input') { this.idle += dt; if (this.idle > 12) { this.idle = 0; ctx.Narrator.play('bunker_hint', { prio: 4 }); const tok = this.token; this.state = 'oops'; (async () => { await this.waitVoice(tok, 5000); if (tok === this.token) this.show(tok); })(); } }
+    if (this.state === 'input') { this.idle += dt; if (this.idle > HINT_T) { this.idle = 0; ctx.Narrator.play('bunker_hint', { prio: 4 }); this.hintNext(); const tok = this.token; this.state = 'oops'; (async () => { await this.waitVoice(tok, 5000); if (tok === this.token) this.show(tok); })(); } }
   },
 };

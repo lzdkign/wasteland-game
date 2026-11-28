@@ -1,20 +1,33 @@
 // FIREFLY MEADOW (working): the sun goes down over a quiet meadow with rusty radiation signs, a glass jar on a rock,
 // and glowing fireflies come out. Kids who can't read just tap a glowing light (big forgiving hit area) or walk up
-// and press the net button. George counts each catch; after a short burst, they count or add and tap a number. Five fireflies
+// and press the net button. George counts each catch; then kids count, add, or take away with pictures and 3 big number buttons.
 // fill the jar -> celebration, stars, and the fireflies are let go (kid-safe ending). Never a fail state.
 import * as THREE from 'three';
 import { beacon } from './marker.js';
 import { heightAt, world } from '../world.js';
 import { M } from '../materials.js';
 import { picto } from '../icons.js';
+import { HINT_T, threeAround, praise } from './easy.js';
 
 const pos = { x: -80, z: 80 };
-const GOAL = 5, LIVE = 9, HINT_T = 11;
-const ASK = [
-  { need: 2, kind: 'count', answer: 2, line: 'ff_ask_count' },
-  { need: 2, kind: 'add', left: 2, right: 2, answer: 4, line: 'ff_ask_2plus2' },
-  { need: 1, kind: 'add', left: 4, right: 1, answer: 5, line: 'ff_ask_4plus1' },
-];
+const QUESTIONS = 3, LIVE = 9, MAX_N = 10;
+function planAsk(skill, jar) {
+  if (jar === 0) {
+    const n = skill <= 0 ? 3 : skill === 1 ? 4 : 5;
+    return { kind: 'count', need: n, answer: n, line: 'ff_ask_count' };
+  }
+  if (skill <= 0) {
+    const line = 'ff_ask_' + jar + 'plus1';
+    return { kind: 'add', need: 1, left: jar, right: 1, answer: jar + 1, line };
+  }
+  if (skill === 1 && jar + 2 <= MAX_N) {
+    return { kind: 'add', need: 2, left: jar, right: 2, answer: jar + 2, line: 'ff_ask_' + jar + 'plus2' };
+  }
+  if (skill >= 2 && jar >= 4) {
+    return { kind: 'sub', need: 0, left: jar, right: 1, answer: jar - 1, line: 'ff_ask_' + jar + 'minus1' };
+  }
+  return { kind: 'add', need: 1, left: jar, right: 1, answer: jar + 1, line: 'ff_ask_' + jar + 'plus1' };
+}
 const JAR = { x: -83.2, z: 77.4 };
 const DUSK = new THREE.Color(.36, .24, .17);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -48,7 +61,7 @@ function netMesh() { // butterfly net: wooden handle, steel hoop, white mesh bag
   return g;
 }
 function jarSVG() {
-  const dots = [[38, 76], [54, 76], [30, 54], [62, 54], [46, 32]];
+  const dots = [[30, 70], [46, 76], [62, 70], [36, 56], [54, 58], [44, 44], [30, 40], [60, 42], [38, 28], [54, 28]];
   return `<svg viewBox="0 0 92 112" class="ff-jar"><rect x="20" y="3" width="52" height="13" rx="4" fill="#9a958a" stroke="#4d4a43" stroke-width="3"/>
   <path d="M18 18 h56 q8 0 8 10 v66 q0 13 -13 13 h-46 q-13 0 -13 -13 v-66 q0 -10 8 -10z" fill="rgba(200,230,230,.18)" stroke="rgba(235,250,250,.85)" stroke-width="4"/>
   <path d="M22 30 q-3 30 0 62" stroke="rgba(255,255,255,.5)" stroke-width="4" fill="none" stroke-linecap="round"/>
@@ -76,7 +89,7 @@ export default {
     const base = new THREE.Mesh(new THREE.CircleGeometry(.15, 20), glass.material); base.rotation.x = -Math.PI / 2; base.position.y = .002; jar.add(base);
     this.lid = new THREE.Mesh(new THREE.CylinderGeometry(.13, .13, .05, 20), M.metal(0x8f8a7e, .5)); this.lid.position.y = .36; jar.add(this.lid);
     this.jarGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex, color: 0xddff88, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); this.jarGlow.scale.setScalar(.9); this.jarGlow.position.y = .17; jar.add(this.jarGlow);
-    this.jarBugs = []; for (let i = 0; i < GOAL; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.scale.setScalar(.07); s.visible = false; s.userData.ph = Math.random() * 7; jar.add(s); this.jarBugs.push(s); }
+    this.jarBugs = []; for (let i = 0; i < MAX_N; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.scale.setScalar(.07); s.visible = false; s.userData.ph = Math.random() * 7; jar.add(s); this.jarBugs.push(s); }
     this.restNet = netMesh(); this.restNet.position.set(JAR.x - .55, ry + .02, JAR.z + .75); this.restNet.rotation.set(-.25, .4, .35); scene.add(this.restNet);
     // rusty radiation signs around the meadow
     [[-87, 84, .6, 11], [-76.5, 72.5, -.4, 23], [-90, 73, 1.2, 37], [-72, 82, -1.1, 51]].forEach(([x, z, r, seed], i) => {
@@ -92,14 +105,14 @@ export default {
     // HUD: the jar picture fills dot by dot (no reading needed)
     const ov = this.ov = document.createElement('div'); ov.id = 'ffov'; ov.innerHTML = `<div class="ff-box">${jarSVG()}<b class="ff-n">0</b></div>`; document.body.appendChild(ov);
     const num = this.numov = document.createElement('div'); num.id = 'ffnum';
-    num.innerHTML = `<div class="ff-q"><div class="ff-pics"></div><div class="ff-nums">${[1, 2, 3, 4, 5, 6].map(n => `<button class="nb" data-n="${n}" aria-label="${n}"><b>${n}</b><i>${'•'.repeat(n)}</i></button>`).join('')}</div></div>`;
+    num.innerHTML = `<div class="ff-q"><div class="ff-pics"></div><div class="ff-nums"></div></div>`;
     document.body.appendChild(num);
     num.addEventListener('pointerdown', e => e.stopPropagation());
-    num.querySelectorAll('.nb').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); this.answer(+b.dataset.n); }));
+    num.querySelector('.ff-nums').addEventListener('pointerdown', e => { const b = e.target.closest('.nb'); if (!b) return; e.preventDefault(); e.stopPropagation(); this.answer(+b.dataset.n); });
     this.dots = [...ov.querySelectorAll('.d')]; this.nEl = ov.querySelector('.ff-n');
   },
   start(ctx) {
-    this.active = true; this.count = 0; this.burst = 0; this.q = 0; this.want = 0; this.idle = 0; this.misses = 0; this.state = 'intro'; this.token = (this.token || 0) + 1; this.hinted = null; this.swing = 0;
+    this.active = true; this.count = 0; this.burst = 0; this.q = 0; this.want = 0; this.idle = 0; this.misses = 0; this.askMiss = 0; this.state = 'intro'; this.token = (this.token || 0) + 1; this.hinted = null; this.swing = 0; this.skill = ctx.points.has('firefly_win') ? 1 : 0; this.cur = planAsk(this.skill, 0);
     this.marker.visible = false; this.ov.classList.add('on'); this.numov.classList.remove('on'); this.numov.querySelectorAll('.nb').forEach(b => b.classList.remove('hint', 'nope', 'lit')); this.dots.forEach(d => d.classList.remove('on')); this.nEl.textContent = '0'; this.jarBugs.forEach(s => s.visible = false); this.lid.position.y = .36; this.lid.rotation.z = 0;
     ctx.ui.clearAction(); ctx.ui.setExit(() => this.stop(ctx, true));
     ctx.ui.setAction({ icon: 'net', color: '#f6e45a', onTap: () => this.netSwing() });
@@ -153,27 +166,59 @@ export default {
     ctx.Sfx.tone(523 * Math.pow(2, (n - 1) / 7 * 1.0), .35, { g: .16, type: 'triangle' }); ctx.Sfx.tone(1568, .25, { g: .05, at: .08 });
     ctx.points.add('firefly_' + n, 2, null, { icon: 'firefly', color: '#f6e45a' });
     this.burst++; ctx.Narrator.play('ff_n' + this.burst, { prio: 5 });
-    const need = ASK[this.q].need;
-    if (this.burst >= need) {
+    const need = this.cur.need;
+    if (need > 0 && this.burst >= need) {
       this.state = 'wait';
       const tok = this.token;
       setTimeout(() => { if (this.active && tok === this.token) this.askQ(); }, 900);
     }
     setTimeout(() => { if (this.active && this.state === 'play' && !b.alive) this.spawn(b, Math.random() < .6); }, 1400 + Math.random() * 900);
   },
-  askQ() {
-    const q = ASK[this.q]; this.state = 'ask'; this.want = q.answer; this.idle = performance.now();
+  dealNums(answer) {
+    const max = Math.max(5, Math.min(MAX_N, answer + 3));
+    const opts = threeAround(answer, 1, max);
+    this.numov.querySelector('.ff-nums').innerHTML = opts.map(n => `<button class="nb" data-n="${n}" aria-label="${n}"><b>${n}</b><i>${'•'.repeat(n)}</i></button>`).join('');
+  },
+  hintAnswer() {
+    const btn = this.numov.querySelector(`.nb[data-n="${this.want}"]`);
+    if (btn) { btn.classList.add('hint'); setTimeout(() => btn.classList.remove('hint'), 2800); }
+  },
+  paintPics(q) {
     const pics = this.numov.querySelector('.ff-pics'); pics.innerHTML = '';
-    const bug = () => { const s = document.createElement('b'); s.className = 'ff-pic'; pics.appendChild(s); };
+    const total = q.kind === 'count' ? q.answer : (q.left + q.right);
+    pics.classList.toggle('many', total >= 7);
+    const bug = (gone) => { const s = document.createElement('b'); s.className = 'ff-pic' + (gone ? ' gone' : ''); pics.appendChild(s); };
     if (q.kind === 'add') {
       for (let i = 0; i < q.left; i++) bug();
       const plus = document.createElement('em'); plus.textContent = '+'; pics.appendChild(plus);
       for (let i = 0; i < q.right; i++) bug();
+    } else if (q.kind === 'sub') {
+      for (let i = 0; i < q.left; i++) bug(i === q.left - 1);
+      const minus = document.createElement('em'); minus.textContent = '−'; pics.appendChild(minus);
+      const one = document.createElement('b'); one.className = 'ff-pic gone'; pics.appendChild(one);
     } else {
       for (let i = 0; i < q.answer; i++) bug();
     }
-    this.numov.classList.add('on'); this.numov.querySelectorAll('.nb').forEach(b => b.classList.remove('hint', 'nope', 'lit'));
+  },
+  askQ() {
+    const q = this.cur; this.state = 'ask'; this.want = q.answer; this.askMiss = 0; this.idle = performance.now();
+    this.paintPics(q); this.dealNums(q.answer); this.numov.classList.add('on');
     this.ctx.Narrator.play(q.line, { prio: 5 });
+  },
+  escapeThenAsk() {
+    const tok = this.token, n = this.count;
+    if (n > 0) {
+      const dot = this.dots[n - 1]; if (dot) dot.classList.remove('on');
+      const bug = this.jarBugs[n - 1]; if (bug) bug.visible = false;
+      this.count--; this.nEl.textContent = this.count; this.ctx.Sfx.pop();
+    }
+    this.state = 'wait';
+    setTimeout(() => { if (this.active && tok === this.token) this.askQ(); }, 700);
+  },
+  goPlay() {
+    this.burst = 0; this.cur = planAsk(this.skill, this.count); this.numov.classList.remove('on');
+    if (this.cur.kind === 'sub' && this.cur.need === 0) { this.escapeThenAsk(); return; }
+    this.state = 'play'; this.idle = performance.now();
   },
   answer(n) {
     if (!this.active || this.state !== 'ask') return;
@@ -181,17 +226,19 @@ export default {
     this.idle = performance.now(); ctx.Sfx.click();
     if (el) { el.classList.add('lit'); setTimeout(() => el.classList.remove('lit'), 280); }
     if (n !== this.want) {
-      this.misses++; ctx.Sfx.tone(180, .3, { g: .12, type: 'sine', slide: .7 });
+      this.askMiss++; ctx.Sfx.tone(180, .3, { g: .12, type: 'sine', slide: .7 });
       if (el) { el.classList.add('nope'); setTimeout(() => el.classList.remove('nope'), 500); }
       ctx.Narrator.play('ff_oops', { prio: 5 });
+      if (this.askMiss >= 2) this.hintAnswer();
       return;
     }
-    this.state = 'done'; ctx.Sfx.chime(); ctx.Narrator.play('ff_good', { prio: 5 });
+    this.state = 'done'; ctx.Sfx.chime(); ctx.Narrator.play(praise(this.q), { prio: 5 });
     ctx.points.add('firefly_q' + (this.q + 1), 5, null, { icon: 'firefly', color: '#f6e45a' });
+    if (this.askMiss >= 2) this.skill = Math.max(0, this.skill - 1); else if (this.askMiss === 0) this.skill = Math.min(2, this.skill + 1);
     this.q++; this.burst = 0; this.numov.classList.remove('on');
-    if (this.q >= ASK.length) return this.win(this.token);
+    if (this.q >= QUESTIONS) return this.win(this.token);
     const tok = this.token;
-    setTimeout(() => { if (this.active && tok === this.token) { this.state = 'play'; this.idle = performance.now(); } }, 900);
+    setTimeout(() => { if (this.active && tok === this.token) this.goPlay(); }, 900);
   },
   callOne() { // hint: the nearest firefly floats right in front of the explorer and gets a ring
     const live = this.bugs.filter(b => b.alive); if (!live.length) return; const h = this.ctx.hero.pos, f = this.fwd();
@@ -233,7 +280,7 @@ export default {
       A.geo.attributes.position.needsUpdate = true; A.pts.material.opacity = (.55 + .35 * Math.sin(t * 3)) * (1 + this.dusk * .4); A.pts.material.size = .3 + this.dusk * .12;
     }
     // jar: caught fireflies buzz inside; glow grows with the count
-    const caught = this.jarBugs.filter(s => s.visible).length; this.jarGlow.material.opacity += ((this.release ? 0 : caught / GOAL * .9) - this.jarGlow.material.opacity) * (1 - Math.exp(-dt * 3));
+    const caught = this.jarBugs.filter(s => s.visible).length; this.jarGlow.material.opacity += ((this.release ? 0 : caught / MAX_N * .9) - this.jarGlow.material.opacity) * (1 - Math.exp(-dt * 3));
     this.jarBugs.forEach((s, i) => { if (!s.visible) return; const ph = s.userData.ph + t * (1.2 + i * .1);
       if (this.release) { const k = this.release, a = ph * 1.5 + i; s.position.set(Math.cos(a) * (.1 + k * 2.5), .2 + k * (3 + i * .35), Math.sin(a) * (.1 + k * 2.5)); s.scale.setScalar(.07 + k * .25); s.material.opacity = 1 - Math.max(0, k - .6) * 2.4; }
       else { s.position.set(Math.cos(ph) * .08, .08 + (Math.sin(ph * 1.7) * .5 + .5) * .2, Math.sin(ph) * .08); s.material.opacity = .6 + .4 * Math.sin(ph * 3); } });
@@ -257,6 +304,6 @@ export default {
     }
     if (this.hinted) { this.ring.position.copy(this.hinted.s.position); this.ring.scale.setScalar(.9 + .25 * Math.sin(t * 6)); this.ring.material.opacity = .6 + .3 * Math.sin(t * 6); }
     if (this.state === 'play') { const now = performance.now(); if (!this.idle) this.idle = now; if (now - this.idle > HINT_T * 1000 && !ctx.Narrator.busy()) { this.idle = now; ctx.Narrator.play('ff_hint', { prio: 4 }); this.callOne(); } }
-    if (this.state === 'ask') { const now = performance.now(); if (!this.idle) this.idle = now; if (now - this.idle > 12000 && !ctx.Narrator.busy()) { this.idle = now; ctx.Narrator.play(ASK[this.q].line, { prio: 4 }); const btn = this.numov.querySelector(`.nb[data-n="${this.want}"]`); if (btn) { btn.classList.add('hint'); setTimeout(() => btn.classList.remove('hint'), 2500); } } }
+    if (this.state === 'ask') { const now = performance.now(); if (!this.idle) this.idle = now; if (now - this.idle > HINT_T * 1000 && !ctx.Narrator.busy()) { this.idle = now; ctx.Narrator.play(this.cur.line, { prio: 4 }); this.hintAnswer(); } }
   },
 };

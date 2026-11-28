@@ -7,9 +7,9 @@ import { model } from '../assets.js';
 import { heightAt, world } from '../world.js';
 import { M } from '../materials.js';
 import { iconURL } from '../icons.js';
+import { HINT_T, shuffle, threeAround, praise } from './easy.js';
 
 const AREA = { x: 47, z: 76, r: 9.5 }, ROUNDS = 3, DIG_R = 1.9;
-const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 export default {
   id: 'geiger', icon: 'geiger', color: '#9fdc6a', pos: { x: 38.5, z: 81 }, narr: 'game_geiger', radius: 3.2,
@@ -34,15 +34,15 @@ export default {
     const cov = this.cov = document.createElement('div'); cov.id = 'gcountov';
     cov.innerHTML = `<div class="gc-panel">
       <div class="gc-stars"></div>
-      <div class="gc-nums">${[1, 2, 3, 4, 5, 6].map(n => `<button class="nb" data-n="${n}" aria-label="${n}"><b>${n}</b><i>${'•'.repeat(n)}</i></button>`).join('')}</div>
+      <div class="gc-nums"></div>
     </div>`;
     document.body.appendChild(cov);
-    cov.querySelectorAll('.nb').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); this.answer(+b.dataset.n); }));
+    cov.querySelector('.gc-nums').addEventListener('pointerdown', e => { const b = e.target.closest('.nb'); if (!b) return; e.preventDefault(); this.answer(+b.dataset.n); });
   },
   start(ctx) {
     this.ctx = ctx; this.active = true; this.found = 0; this.acc = 0; this.idle = 0; this.lastWrong = -99; this.t = 0; this.level = 0;
-    this.state = 'hunt'; this.amount = 0; this.busy = false; this.want = 0; this.misses = 0; this.token = (this.token || 0) + 1;
-    this.counts = shuffle([2, 3, 4, 5]).slice(0, ROUNDS);
+    this.state = 'hunt'; this.amount = 0; this.busy = false; this.want = 0; this.misses = 0; this.askMiss = 0; this.token = (this.token || 0) + 1;
+    this.skill = ctx.points.has('geiger_win') ? 1 : 0; this.usedAmt = [];
     this.marker.visible = false; this.el.classList.add('on'); this.el.querySelectorAll('.gc-found b').forEach(b => b.classList.remove('got'));
     this.cov.classList.remove('on'); this.cov.querySelectorAll('.nb').forEach(b => b.classList.remove('hint', 'nope', 'lit'));
     this.hide(ctx); ctx.Narrator.play(ctx.points.has('geiger_win') ? 'geiger_again' : 'geiger_intro', { prio: 4 });
@@ -73,15 +73,32 @@ export default {
     this.busy = true; const { x, y: z } = this.target, y = heightAt(x, z);
     this.crate.position.set(x, y - .7, z); this.crate.rotation.y = Math.random() * 6; this.crate.visible = true; this.rise = 0;
     ctx.Sfx.chime();
-    this.amount = this.want = this.counts[this.found];
+    this.amount = this.want = this.pickAmount();
     this.showCount(ctx);
   },
+  pickAmount() {
+    const max = this.skill <= 0 ? 5 : this.skill === 1 ? 8 : 10;
+    const min = this.skill <= 0 ? 1 : this.skill === 1 ? 3 : 5;
+    const opts = [];
+    for (let n = min; n <= max; n++) if (!this.usedAmt.includes(n)) opts.push(n);
+    const n = (opts.length ? shuffle(opts) : shuffle([...Array(max - min + 1)].map((_, i) => i + min)))[0];
+    this.usedAmt.push(n); return n;
+  },
+  dealNums() {
+    const opts = threeAround(this.amount, 1, this.skill <= 0 ? 5 : 10);
+    const box = this.cov.querySelector('.gc-nums');
+    box.innerHTML = opts.map(n => `<button class="nb" data-n="${n}" aria-label="${n}"><b>${n}</b><i>${'•'.repeat(n)}</i></button>`).join('');
+  },
+  hintAnswer() {
+    const btn = this.cov.querySelector(`.nb[data-n="${this.amount}"]`);
+    if (btn) { btn.classList.add('hint'); setTimeout(() => btn.classList.remove('hint'), 2800); }
+  },
   showCount(ctx) {
-    this.state = 'count'; this.idle = 0;
+    this.state = 'count'; this.idle = 0; this.askMiss = 0;
     const box = this.cov.querySelector('.gc-stars');
-    box.innerHTML = '';
+    box.innerHTML = ''; box.classList.toggle('many', this.amount > 5);
     for (let i = 0; i < this.amount; i++) { const b = document.createElement('b'); b.style.backgroundImage = `url(${this.starURL})`; box.appendChild(b); }
-    this.cov.classList.add('on'); this.cov.querySelectorAll('.nb').forEach(b => b.classList.remove('hint', 'nope', 'lit'));
+    this.dealNums(); this.cov.classList.add('on');
     ctx.Narrator.play('geiger_count', { prio: 5 });
   },
   answer(n) {
@@ -90,12 +107,15 @@ export default {
     this.idle = 0; ctx.Sfx.click();
     if (el) { el.classList.add('lit'); setTimeout(() => el.classList.remove('lit'), 280); }
     if (n !== this.amount) {
-      this.misses++; ctx.Sfx.tone(180, .3, { g: .12, type: 'sine', slide: .7 });
+      this.misses++; this.askMiss++; ctx.Sfx.tone(180, .3, { g: .12, type: 'sine', slide: .7 });
       if (el) { el.classList.add('nope'); setTimeout(() => el.classList.remove('nope'), 500); }
       ctx.Narrator.play('geiger_oops', { prio: 5 });
+      if (this.askMiss >= 2) this.hintAnswer();
       return;
     }
-    this.state = 'done'; ctx.Sfx.chime(); ctx.Narrator.play('geiger_good', { prio: 5 });
+    this.state = 'done'; ctx.Sfx.chime();
+    if (this.askMiss >= 2) this.skill = Math.max(0, this.skill - 1); else if (this.askMiss === 0) this.skill = Math.min(2, this.skill + 1);
+    ctx.Narrator.play(praise(this.found), { prio: 5 });
     ctx.points.add('geiger_r' + (this.found + 1), 5, null, { icon: 'star', color: '#f2c318' });
     this.found++; this.el.querySelectorAll('.gc-found b')[this.found - 1].classList.add('got');
     const tok = this.token, win = this.found >= ROUNDS;
@@ -144,10 +164,8 @@ export default {
     ctx.ui.pulseAction(this.state === 'hunt' && d < DIG_R && !this.busy);
     if (this.state === 'count') {
       this.idle += dt;
-      if (this.idle > 12 && !ctx.Narrator.busy()) {
-        this.idle = 0; ctx.Narrator.play('geiger_count', { prio: 4 });
-        const btn = this.cov.querySelector(`.nb[data-n="${this.amount}"]`);
-        if (btn) { btn.classList.add('hint'); setTimeout(() => btn.classList.remove('hint'), 2500); }
+      if (this.idle > HINT_T && !ctx.Narrator.busy()) {
+        this.idle = 0; ctx.Narrator.play('geiger_count', { prio: 4 }); this.hintAnswer();
       }
     } else if (this.state === 'hunt') {
       this.idle += dt;

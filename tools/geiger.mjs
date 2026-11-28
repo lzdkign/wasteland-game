@@ -21,9 +21,11 @@ ok('tap play -> geiger HUD + intro', await E(() => document.querySelector('#geig
 // dig under the explorer
 await E(() => { const g = window.__game.GAMES.find(g => g.id === 'geiger'); g.forceDig(window.__game.ctx); });
 let b = await waitState('count', 15000);
-ok('dig on the crate -> count the stars', b.state === 'count' && b.ov && b.want >= 2 && b.want <= 5, JSON.stringify(b));
-if (process.env.SHOTS) await page.screenshot({ path: `${OUT}/v12-geiger-count.png` });
-const wrong = b.want === 2 ? 5 : 2;
+ok('dig on the crate -> count the stars', b.state === 'count' && b.ov && b.want >= 1 && b.want <= 5, JSON.stringify(b));
+if (process.env.SHOTS) await page.screenshot({ path: `${OUT}/v13-geiger-count.png` });
+const nums = await E(() => [...document.querySelectorAll('#gcountov .nb')].map(el => +el.dataset.n));
+const wrong = nums.find(n => n !== b.want);
+ok('3 number choices', nums.length === 3 && nums.includes(b.want) && b.want >= 1 && b.want <= 5, JSON.stringify({ nums, want: b.want }));
 await page.click(`#gcountov .nb[data-n="${wrong}"]`, { force: true }); await W(400);
 const w = await G();
 ok('wrong number -> oops, no game over', w.narr === 'geiger_oops' && w.active && w.found === 0 && w.state === 'count', JSON.stringify(w));
