@@ -226,3 +226,35 @@ body:has(#bunkerov.on) #caption { z-index: 13; }
   #hidehud .pic, #puphud .pic { width: 56px; height: 56px; }
 }
 body:has(#bunkerov.on) #flashbtn, body:has(#bunkerov.on) #hidehud, body:has(#bunkerov.on) #puphud { display: none; }
+
+/* v0.8: Feel-Better Soup — picture matching at the medic tent */
+#soupov { position: fixed; inset: 0; z-index: 11; display: none; align-items: center; justify-content: center; padding: calc(88px + var(--safe-t)) 10px calc(8px + var(--safe-b)); box-sizing: border-box; background: radial-gradient(ellipse at 50% 45%, rgba(70,44,18,.5), rgba(10,8,5,.93)); touch-action: none; }
+#soupov.on { display: flex; }
+#soupov .sp-panel { position: relative; width: min(88vw, calc(100vh - 104px - var(--safe-t) - var(--safe-b)), 620px); padding: 1.6vh 2.4vh 2.2vh; border-radius: 22px; background-size: cover; background-position: center; box-shadow: inset 0 0 0 5px #3a2a18, inset 0 0 50px rgba(0,0,0,.45), 0 18px 40px rgba(0,0,0,.7); border: 3px solid #c9a36a; }
+#soupov .sp-top { display: flex; align-items: center; justify-content: space-between; gap: 2vh; margin-bottom: 1.4vh; }
+#soupov .sp-need { width: 14vh; height: 14vh; min-width: 72px; min-height: 72px; border-radius: 18px; background: #fff8e8; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 0 0 4px #2a1a10, 0 0 0 3px #e8c07a, 0 6px 14px rgba(0,0,0,.4); overflow: hidden; }
+#soupov .sp-need.on { box-shadow: inset 0 0 0 4px #2a1a10, 0 0 0 3px #ffe27a, 0 0 22px #ffe27a; }
+#soupov .sp-need img { width: 82%; height: 82%; object-fit: contain; pointer-events: none; }
+#soupov .sp-need i { display: none; }
+#soupov .sp-pips { display: flex; gap: 1vh; flex: 1; justify-content: flex-end; }
+#soupov .sp-pips i { width: 3.2vh; height: 3.2vh; min-width: 16px; min-height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #4a3a2a, #1d1810); box-shadow: inset 0 0 0 2px #111, 0 0 0 2px #c9a36a; transition: .3s; }
+#soupov .sp-pips i.on { background: radial-gradient(circle at 35% 35%, #fff6c0, #f4d21b 55%, #b8860b); box-shadow: inset 0 0 0 2px #111, 0 0 0 2px #c9a36a, 0 0 14px #ffe27a; }
+#soupov .sp-pot { display: none; }
+#soupov .sp-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.6vh; padding: 1.4vh; border-radius: 16px; background: rgba(30,20,10,.5); box-shadow: inset 0 3px 10px rgba(0,0,0,.7); }
+#soupov .sp-btn { aspect-ratio: 1; border-radius: 18px; padding: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at 40% 30%, #fff8e8, #f0e0c0 55%, #c9a36a); box-shadow: inset 0 -8px 0 rgba(0,0,0,.2), inset 0 3px 3px rgba(255,255,255,.5), 0 0 0 4px #3a2a18, 0 0 0 6px #c9a36a, 0 8px 12px rgba(0,0,0,.5); touch-action: none; }
+#soupov .sp-btn img { width: 72%; height: auto; pointer-events: none; filter: drop-shadow(0 2px 2px rgba(0,0,0,.3)); }
+#soupov .sp-btn.lit { transform: translateY(3px); box-shadow: inset 0 -4px 0 rgba(0,0,0,.2), inset 0 3px 3px rgba(255,255,255,.6), 0 0 0 4px #3a2a18, 0 0 0 6px #c9a36a, 0 0 28px 6px var(--c); }
+#soupov .sp-btn.nope { animation: bknope .45s; }
+#soupov .sp-btn.hint { animation: sphint 1s ease-in-out 2; box-shadow: inset 0 -8px 0 rgba(0,0,0,.2), 0 0 0 4px #3a2a18, 0 0 0 7px #f4d21b, 0 0 22px #ffe27a; }
+@keyframes sphint { 50% { transform: scale(1.08); } }
+#soupov .sp-stir { display: none; width: min(42vw, 28vh, 220px); aspect-ratio: 1; margin: 2vh auto 0; border-radius: 50%; padding: 0; align-items: center; justify-content: center; background: radial-gradient(circle at 35% 30%, #fff6a8, #f4d21b 55%, #c9a00a); box-shadow: inset 0 -10px 0 rgba(0,0,0,.2), 0 0 0 6px #3a2a18, 0 0 0 10px #f4d21b, 0 0 30px #ffe27a; animation: sphint 1.2s ease-in-out infinite; touch-action: none; }
+#soupov .sp-stir img { width: 62%; pointer-events: none; }
+#soupov.stir .sp-grid { display: none; }
+#soupov.stir .sp-stir { display: flex; }
+#soupov.stir .sp-stir.go { animation: none; transform: rotate(40deg) scale(.94); }
+#soupov.drop .sp-need { animation: ffbump .35s; }
+#soupov.boil .sp-need { box-shadow: inset 0 0 0 4px #2a1a10, 0 0 0 3px #ffe27a, 0 0 22px #ffe27a; }
+@media (orientation: portrait) { #soupov .sp-panel { width: 92vw; } #soupov .sp-need { width: 18vh; height: 18vh; } }
+@media (max-height: 420px) { #soupov .sp-need { width: 11vh; height: 11vh; min-width: 58px; min-height: 58px; } #soupov .sp-btn { border-radius: 14px; } }
+body:has(#soupov.on) #caption { z-index: 13; }
+body:has(#soupov.on) #flashbtn, body:has(#soupov.on) #hidehud, body:has(#soupov.on) #puphud { display: none; }

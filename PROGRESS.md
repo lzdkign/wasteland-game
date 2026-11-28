@@ -126,6 +126,29 @@ use captions + sound effects and fail silently if the clip isn't there. Existing
 ### Voice (recorded Nov 28, 2026)
 All Firefly v0.6 and v0.7 lines are now recorded with George (ElevenLabs). Captions still show; clips no longer 404.
 
+## v0.8 — Feel-Better Soup mini-game (Nov 28, 2026)
+- js/games/soup.js replaces the "coming soon" medic-tent game at (-15.5, 87.5). Concept 05b5: a Level A medic stirring an enamel pot
+  on a blue-flame camp stove, baskets of vegetables on a wooden table, a tired (kid-safe) patient on a cot in the tent.
+- Walk up -> George: "This is the medic tent! The medic is cooking a get-well soup..." + play button.
+- Play opens a big picture panel (wood table, need-picture the medic is asking for, 2×3 carrot / tomato / cabbage / onion / potato /
+  leafy greens, 5 progress lamps). No reading needed: the medic (Chris) names the vegetable and its color; the child taps the
+  matching picture; it splashes into the pot (+5). After 5 vegetables, a big spoon button: stir the pot, the patient sits up
+  with a heart, celebration. Every step is voiced (intro, again, need, turn, good, oops, hint, stir, win, bye).
+- Kid-safe and forgiving: a wrong tap never ends the game — "Not that one. Look at the picture..." and the same vegetable is
+  asked again, with the correct picture highlighted after 12 s idle. Pointerdown buttons, large on iPhone landscape; panel padded
+  so the X button stays tappable.
+- Stars: +5 per vegetable (first time) + 20 for finishing the soup (first time) = 45; +5 per later win. First win counts as the
+  `soup` rank mission (with hunt, puppy, bunker, firefly, geiger).
+- Voice: new/changed soup lines recorded with George (narrator) and Chris (medic need-lines). Firefly v0.6 + v0.7 clips were
+  recorded earlier the same morning and verified live (37/37 HTTP 200, no 404s).
+- Tests: tools/soup.mjs (approach, wrong tap, 5 matches, stir, 45 points, mission, replay + exit).
+
+### Chase trigger (t28u, ships with v0.8)
+Zombie chases no longer share the storm timer. Walking within ~12 m of a zombie starts a short
+warning (growl + George's "too close" line + glowing hide spots), then the chase as before.
+Hiding or waking at the medic starts a ~40 s cooldown so a chase cannot re-trigger instantly.
+Radiation storms stay on the timer and never alternate with chases. `chase_warn` was re-recorded.
+
 ## NEXT
-Mini-games one at a time, each published separately: Feel-Better Soup, Radio Tower Echo (Bunker, Firefly, and v0.7 systems done).
+Mini-games one at a time, each published separately: Radio Tower Echo (Bunker, Firefly, Soup, and v0.7 systems done).
 

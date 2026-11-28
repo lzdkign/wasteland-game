@@ -1,15 +1,18 @@
 // DANGER — a shared kid-safe alarm system used by radiation storms and zombie chases.
-// A warning (siren / alarm + George) always comes first. Glowing beacons and a screen arrow
-// point to nearby hiding spots (tents, doorways, little tin sheds). A hide is always within a
-// short walk; the timer is generous. "Dying" is just a fade, then waking up at the medic tent
-// with no star loss. Auto events wait several minutes so they don't surprise a test run.
+// Storms stay on a timer. Chases start when the explorer walks within ~12 m of a zombie
+// (short growl + warning + highlighted hides, then the chase). A cooldown after hiding or
+// waking keeps a chase from re-triggering instantly. A warning always comes first. Glowing
+// beacons and a screen arrow point to nearby hiding spots (tents, doorways, little tin sheds).
+// A hide is always within a short walk; the timer is generous. "Dying" is just a fade, then
+// waking up at the medic tent with no star loss. Auto storms wait several minutes so they
+// don't surprise a test run.
 import * as THREE from 'three';
 import { heightAt, world, CAMP } from '../world.js';
 import { M } from '../materials.js';
 import { iconURL } from '../icons.js';
 import { glowSprite } from '../pickups.js';
 
-const WARN = 7, ACTIVE = 22, COOL = 90, FIRST_AUTO = 300, HIDE_R = 3.4, REACH = 14;
+const WARN = 7, ACTIVE = 22, COOL = 90, CHASE_COOL = 40, FIRST_AUTO = 300, HIDE_R = 3.4, REACH = 14, CHASE_R = 12;
 const $ = s => document.querySelector(s);
 
 function arrowMesh(color = 0xffd21a) {
@@ -37,7 +40,7 @@ function hut(scene, x, z) {
 }
 
 const danger = {
-  id: 'danger', auto: true, kind: null, state: 'idle', t: 0, age: 0, cool: 0, wait: FIRST_AUTO, next: 'storm', storm: 0, hides: [], lit: [], extra: null,
+  id: 'danger', auto: true, kind: null, state: 'idle', t: 0, age: 0, cool: 0, wait: FIRST_AUTO, storm: 0, hides: [], lit: [], extra: null,
   build(ctx) {
     this.ctx = ctx;
     // permanent hide huts in open land so a glowing spot is never far
@@ -96,9 +99,9 @@ const danger = {
     const ranked = this.spots.map(s => ({ s, d: Math.hypot(p.x - s.x, p.z - s.z) })).sort((a, b) => a.d - b.d).slice(0, 3);
     this.lit = ranked.map((r, i) => { this.light(this.marks[i], r.s, r.s.icon); return r.s; });
     this.arrow.visible = true; this.hud.classList.add('on', this.kind); document.querySelector('#vignette').classList.toggle('storm', this.kind === 'storm'); this.pic.src = iconURL(goal.icon, { bg: '#ffd21a', ring: '#161616', size: 160 });
-    if (this.kind === 'storm') { ctx.Sfx.siren(true); ctx.Narrator.play('storm_warn', { prio: 8 }); ctx.ui.flash('trefoil', '#3d8a2a'); }
+    if (this.kind === 'storm') { ctx.Sfx.siren(true); ctx.Narrator.play('storm_warn', { prio: 9 }); ctx.ui.flash('trefoil', '#3d8a2a'); }
     else {
-      ctx.Sfx.alarm(); ctx.Narrator.play('chase_warn', { prio: 8 }); ctx.ui.flash('hide', '#c45a1e');
+      ctx.Sfx.growl(); ctx.Narrator.play('chase_warn', { prio: 9 }); ctx.ui.flash('hide', '#c45a1e');
       this.wave = [];
       // existing infected start a faster shuffle; two more appear ~16 m away (never on top of the kid)
       for (let i = 0; i < 2; i++) {
@@ -117,17 +120,17 @@ const danger = {
   hidden(p) { return this.lit.some(s => Math.hypot(p.x - s.x, p.z - s.z) < s.r) || (this.goal && Math.hypot(p.x - this.goal.x, p.z - this.goal.z) < this.goal.r); },
   succeed() {
     const ctx = this.ctx, line = this.kind === 'storm' ? 'storm_hide' : 'chase_hide';
-    this.state = 'hide'; this.age = 0; ctx.Narrator.play(line, { prio: 7 }); ctx.Sfx.chime();
+    this.state = 'hide'; this.age = 0; ctx.Narrator.play(line, { prio: 9 }); ctx.Sfx.chime();
     if (this.kind === 'storm') ctx.Sfx.siren(false);
     ctx.points.add('hide_' + this.kind + '_' + Date.now(), 5, null, { icon: 'hide', color: '#ffd21a' });
   },
   allClear() {
     const ctx = this.ctx, line = this.kind === 'storm' ? 'storm_safe' : 'chase_safe';
-    ctx.Narrator.play(line, { prio: 6 }); ctx.Sfx.pop(); this.clear(false); this.cool = COOL;
+    ctx.Narrator.play(line, { prio: 9 }); ctx.Sfx.pop(); const k = this.kind; this.clear(false); this.cool = k === 'chase' ? CHASE_COOL : COOL;
   },
   down() {
     const ctx = this.ctx, line = this.kind === 'storm' ? 'storm_down' : 'chase_down';
-    this.state = 'down'; this.age = 0; ctx.Sfx.siren(false); ctx.Sfx.thud(); ctx.ui.fade(true); ctx.Narrator.play(line, { prio: 8 });
+    this.state = 'down'; this.age = 0; ctx.Sfx.siren(false); ctx.Sfx.thud(); ctx.ui.fade(true); ctx.Narrator.play(line, { prio: 10 });
     // no star loss — just a nap at the medic tent
     const tok = this.token;
     setTimeout(() => {
@@ -135,10 +138,10 @@ const danger = {
       const m = ctx.area.medic; ctx.place(m.x, m.z + 2.2, Math.PI); ctx.S.infected = false;
       this.clear(true); setTimeout(() => ctx.ui.fade(false), 280);
     }, 900);
-    this.cool = COOL;
+    this.cool = this.kind === 'chase' ? CHASE_COOL : COOL;
   },
   clear(silent) {
-    this.state = 'idle'; this.kind = null; this.age = 0; this.storm = 0; this.hud.className = ''; document.querySelector('#vignette').classList.remove('storm');
+    this.token = (this.token || 0) + 1; this.state = 'idle'; this.kind = null; this.age = 0; this.storm = 0; this.hud.className = ''; document.querySelector('#vignette').classList.remove('storm');
     this.marks.forEach(m => m.g.visible = false); this.arrow.visible = false; this.lit = [];
     this.ctx.Sfx.siren(false);
     if (this.wave) {
@@ -149,12 +152,24 @@ const danger = {
     if (this.extra) { this.ctx.scene.remove(this.extra.g); this.spots = this.spots.filter(s => s !== this.extra.s); this.extra = null; }
   },
   stop() { this.clear(true); this.cool = 8; },
+  // walk within ~12 m of a zombie: short warning, then the chase. Storms stay on the timer.
+  maybeChase(ctx) {
+    if (this.state !== 'idle' || this.cool > 0 || !this.auto) return false;
+    if (!ctx.started || ctx.realm !== 'world' || ctx.activeGame || ctx.overlay) return false;
+    const p = ctx.hero.pos;
+    for (const z of ctx.infected || []) {
+      if (Math.hypot(p.x - z.pos.x, p.z - z.pos.z) < CHASE_R) return this.start('chase');
+    }
+    return false;
+  },
   update(dt, ctx) {
     this.t += dt;
     if (this.state === 'idle') {
       if (this.cool > 0) this.cool -= dt;
-      else if (this.auto && ctx.started && ctx.realm === 'world' && !ctx.activeGame && !ctx.overlay) {
-        this.wait -= dt; if (this.wait <= 0) { this.wait = 140 + Math.random() * 40; const k = this.next; this.next = k === 'storm' ? 'chase' : 'storm'; this.start(k); }
+      if (this.auto && ctx.started && ctx.realm === 'world' && !ctx.activeGame && !ctx.overlay) {
+        this.wait -= dt;
+        if (this.wait <= 0) { this.wait = 140 + Math.random() * 40; this.start('storm'); }
+        else if (this.cool <= 0) this.maybeChase(ctx);
       }
       return;
     }

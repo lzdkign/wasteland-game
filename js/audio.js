@@ -104,4 +104,6 @@ export const Sfx = {
   },
   alarm() { this.tone(880, .28, { g: .1, type: 'square', slide: .55 }); this.tone(520, .32, { g: .08, type: 'square', at: .22, slide: 1.7 }); },
   bark() { this.tone(340, .08, { g: .15, type: 'square', slide: .72 }); this.tone(250, .11, { g: .13, type: 'square', at: .07, slide: .64 }); this.burst({ dur: .07, f: 900, q: 1.8, g: .1 }); },
+  // short low rumble used when a zombie gets too close (warning, before the chase)
+  growl() { this.tone(90, .55, { g: .22, type: 'sawtooth', slide: .55 }); this.tone(62, .7, { g: .16, type: 'square', slide: .7 }); this.burst({ dur: .4, f: 140, q: .7, g: .28, type: 'lowpass' }); this.burst({ dur: .18, f: 280, q: 1.1, g: .16, at: .22, type: 'lowpass' }); },
 };
