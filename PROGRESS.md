@@ -149,6 +149,26 @@ warning (growl + George's "too close" line + glowing hide spots), then the chase
 Hiding or waking at the medic starts a ~40 s cooldown so a chase cannot re-trigger instantly.
 Radiation storms stay on the timer and never alternate with chases. `chase_warn` was re-recorded.
 
+## v0.9 — Radio Tower Echo mini-game (Nov 28, 2026)
+- js/games/radio.js replaces the "coming soon" tower game at (36, -30), in the open safe land south of camp.
+  Concept 754b: a rusted lattice tower, a vintage radio on a crate, golden animal pictures (cow, owl, dog, frog).
+  (Concept b329 is a soup/medic scene and was not used as the Radio reference.)
+- Walk up -> George: "This is the old radio tower! Animals are talking on the radio..." + play button.
+- Play opens a rusty radio panel: a listen button (speaker + sound waves), a knob with higher/lower arrows,
+  five station lights, and a 2×2 of animal pictures. No reading needed.
+- Tune: the radio starts off-station (static + a faint animal). Each arrow tap turns the knob one step. When
+  the needle lands on the right station the sound comes through clearly and George says "You found it!"
+  The animal pictures then light up for tapping.
+- Kid-safe and forgiving: a wrong animal never ends the game — "Listen again, and tap the matching picture."
+  Tapping an animal before the radio is tuned just reminds you to turn the knob (the correct arrow flashes).
+  12 s idle -> hint, the correct arrow or animal glows, and the sound plays again. Pointerdown buttons, large
+  on iPhone landscape; panel padded so the X button stays tappable.
+- Stars: +5 per animal (first time) + 25 for finishing (first time) = 50; +10 per later win. First win counts
+  as the `radio` rank mission (with hunt, puppy, bunker, firefly, geiger, soup).
+- Voice: new/changed radio lines recorded with George. Animal calls and radio static are synthesized SFX.
+- Tests: tools/radio.mjs (approach, wrong-way tune, lock in, wrong animal, 5 matches, 50 points, mission, replay + exit).
+
 ## NEXT
-Mini-games one at a time, each published separately: Radio Tower Echo (Bunker, Firefly, Soup, and v0.7 systems done).
+All five planned mini-games are published (Geiger Hunt, Bunker Buttons, Firefly Meadow, Feel-Better Soup,
+Radio Tower Echo), plus the v0.7 shared systems. No further mini-games are queued.
 

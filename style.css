@@ -258,3 +258,42 @@ body:has(#bunkerov.on) #flashbtn, body:has(#bunkerov.on) #hidehud, body:has(#bun
 @media (max-height: 420px) { #soupov .sp-need { width: 11vh; height: 11vh; min-width: 58px; min-height: 58px; } #soupov .sp-btn { border-radius: 14px; } }
 body:has(#soupov.on) #caption { z-index: 13; }
 body:has(#soupov.on) #flashbtn, body:has(#soupov.on) #hidehud, body:has(#soupov.on) #puphud { display: none; }
+
+/* v0.9: Radio Tower Echo — tune the knob, then tap the animal you hear */
+#radioov { position: fixed; inset: 0; z-index: 11; display: none; align-items: center; justify-content: center; padding: calc(88px + var(--safe-t)) 10px calc(8px + var(--safe-b)); box-sizing: border-box; background: radial-gradient(ellipse at 50% 45%, rgba(80,50,20,.5), rgba(10,8,6,.93)); touch-action: none; }
+#radioov.on { display: flex; }
+#radioov .rd-panel { position: relative; width: min(80vw, calc(100vh - 124px - var(--safe-t) - var(--safe-b)), 560px); max-height: calc(100% - 4px); padding: 1.2vh 2vh 1.6vh; box-sizing: border-box; border-radius: 22px; background-size: cover; background-position: center; box-shadow: inset 0 0 0 5px #2a2420, inset 0 0 50px rgba(0,0,0,.5), 0 18px 40px rgba(0,0,0,.7); border: 3px solid #c9a36a; }
+#radioov .rd-pips { display: flex; gap: 1vh; justify-content: flex-start; margin: 0 0 1vh 1vh; }
+#radioov .rd-pips i { width: 3.2vh; height: 3.2vh; min-width: 16px; min-height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #4a3a2a, #1d1810); box-shadow: inset 0 0 0 2px #111, 0 0 0 2px #c9a36a; transition: .3s; }
+#radioov .rd-pips i.on { background: radial-gradient(circle at 35% 35%, #fff6c0, #f4d21b 55%, #b8860b); box-shadow: inset 0 0 0 2px #111, 0 0 0 2px #c9a36a, 0 0 14px #ffe27a; }
+#radioov .rd-radio { position: relative; height: 6.2vh; min-height: 36px; margin: 0 auto 1vh; max-width: 42%; border-radius: 14px; background: repeating-linear-gradient(#1b1d1c 0 5px, #4c4f4c 5px 9px); box-shadow: inset 0 2px 6px #000, 0 0 0 3px #3a3d3a; display: flex; align-items: center; justify-content: center; }
+#radioov .rd-listen { width: 7vh; height: 7vh; min-width: 40px; min-height: 40px; border-radius: 50%; padding: 10px; background: radial-gradient(circle at 35% 30%, #3a3430, #161412); box-shadow: 0 0 0 3px #c9a36a, 0 4px 10px rgba(0,0,0,.5); z-index: 1; }
+#radioov .rd-listen img { width: 100%; pointer-events: none; }
+#radioov .rd-radio .wave { position: absolute; left: 50%; top: 50%; border: 3px solid #f4d21b; border-color: #f4d21b transparent transparent transparent; border-radius: 50%; transform: translate(-50%,-80%); opacity: 0; pointer-events: none; }
+#radioov .w1 { width: 120%; height: 180%; } #radioov .w2 { width: 160%; height: 260%; } #radioov .w3 { width: 200%; height: 340%; }
+#radioov.play .wave { animation: bkwave 1s ease-out infinite; } #radioov.play .w2 { animation-delay: .25s !important; } #radioov.play .w3 { animation-delay: .5s !important; }
+#radioov .rd-tune { display: flex; align-items: center; justify-content: space-between; gap: 1.6vh; margin: 0 0 1vh; }
+#radioov .rd-dir { width: 9.2vh; height: 9.2vh; min-width: 56px; min-height: 56px; border-radius: 18px; padding: 10px; background: radial-gradient(ellipse at 40% 30%, #fff8e8, #f0e0c0 55%, #c9a36a); box-shadow: inset 0 -8px 0 rgba(0,0,0,.2), 0 0 0 4px #2a2420, 0 0 0 6px #c9a36a, 0 6px 12px rgba(0,0,0,.5); touch-action: none; }
+#radioov .rd-dir img { width: 70%; pointer-events: none; }
+#radioov .rd-dir.hint { animation: sphint 1s ease-in-out 2; box-shadow: inset 0 -8px 0 rgba(0,0,0,.2), 0 0 0 4px #2a2420, 0 0 0 7px #f4d21b, 0 0 22px #ffe27a; }
+#radioov .rd-dial { flex: 1; display: flex; align-items: center; justify-content: center; }
+#radioov .rd-knob { width: 9vh; height: 9vh; min-width: 52px; min-height: 52px; border-radius: 50%; background: conic-gradient(from 0deg, #2a2420, #8a7a68, #2a2420 40%, #c9a36a 50%, #2a2420); box-shadow: inset 0 0 0 4px #1a1612, 0 4px 10px rgba(0,0,0,.6); position: relative; display: block; }
+#radioov .rd-knob:after { content: ''; position: absolute; left: 50%; top: 10%; width: 4px; height: 30%; margin-left: -2px; background: #f4d21b; border-radius: 2px; box-shadow: 0 0 8px #ffe27a; }
+#radioov .rd-dots { display: flex; gap: .8vh; justify-content: center; margin: 0 0 1.2vh; }
+#radioov .rd-dots i { width: 1.8vh; height: 1.8vh; min-width: 10px; min-height: 10px; border-radius: 50%; background: #2a2420; box-shadow: inset 0 0 0 2px #111, 0 0 0 1px #6a5a48; }
+#radioov .rd-dots i.on { background: #f4d21b; box-shadow: 0 0 8px #ffe27a; }
+#radioov .rd-dots i.goal { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; animation: sphint 1s ease-in-out infinite; }
+#radioov .rd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4vh; padding: 1.2vh; border-radius: 16px; background: rgba(20,16,12,.55); box-shadow: inset 0 3px 10px rgba(0,0,0,.7); }
+#radioov .an-btn { aspect-ratio: 1.65; border-radius: 16px; padding: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at 40% 30%, #2a2218, #161210); box-shadow: inset 0 0 0 2px #3a3028, 0 0 0 3px #c9a36a, 0 6px 12px rgba(0,0,0,.45); touch-action: none; opacity: .42; pointer-events: auto; }
+#radioov.locked .an-btn, #radioov.win .an-btn { opacity: 1; }
+#radioov .an-btn img { width: 62%; height: auto; pointer-events: none; filter: drop-shadow(0 0 8px var(--c)); }
+#radioov .an-btn.lit { box-shadow: inset 0 0 0 2px #3a3028, 0 0 0 3px #c9a36a, 0 0 24px 6px var(--c); }
+#radioov .an-btn.nope { animation: bknope .45s; }
+#radioov .an-btn.hint { animation: sphint 1s ease-in-out 2; box-shadow: inset 0 0 0 2px #3a3028, 0 0 0 4px #f4d21b, 0 0 18px #ffe27a; }
+#radioov.tune .rd-dir { filter: none; }
+#radioov.locked .rd-dir { opacity: .45; }
+#radioov.win .rd-radio { box-shadow: inset 0 2px 6px #000, 0 0 0 3px #f4d21b, 0 0 22px #ffe27a; }
+@media (orientation: portrait) { #radioov .rd-panel { width: 92vw; } #radioov .an-btn { aspect-ratio: 1; } }
+@media (max-height: 420px) { #radioov .rd-radio { height: 6vh; min-height: 34px; } #radioov .rd-dir { width: 9vh; height: 9vh; min-width: 52px; min-height: 52px; } }
+body:has(#radioov.on) #caption { z-index: 13; }
+body:has(#radioov.on) #flashbtn, body:has(#radioov.on) #hidehud, body:has(#radioov.on) #puphud { display: none; }

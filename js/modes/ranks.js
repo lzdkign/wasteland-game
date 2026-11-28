@@ -10,7 +10,7 @@ export const RANKS = [
   { id: 'ranger', line: 'rank_ranger', pts: 120, missions: 1, color: '#5aa0e8' },
   { id: 'chief', line: 'rank_chief', pts: 250, missions: 2, color: '#f2c318' },
 ];
-const MISSIONS = ['hunt', 'puppy', 'bunker', 'firefly', 'geiger', 'soup'];
+const MISSIONS = ['hunt', 'puppy', 'bunker', 'firefly', 'geiger', 'soup', 'radio'];
 
 function badgeMesh(id, color) {
   const g = new THREE.Group();
@@ -62,6 +62,7 @@ const ranks = {
       if (this.ctx.points.has('bunker_win')) this.missions.add('bunker');
       if (this.ctx.points.has('firefly_win')) this.missions.add('firefly');
       if (this.ctx.points.has('soup_win')) this.missions.add('soup');
+      if (this.ctx.points.has('radio_win')) this.missions.add('radio');
     }
     if (this.ctx.save.hunt && this.ctx.save.hunt.done) this.missions.add('hunt');
     let want = 0;
