@@ -8,4 +8,6 @@ import danger from './danger.js';
 import puppy from './puppy.js';
 import ranks from './ranks.js';
 import daynight from './daynight.js';
-export const MODES = [score, hunt, indoors, deep, danger, puppy, ranks, daynight];
+import geigertool from './geigertool.js';
+import words from './words.js';
+export const MODES = [score, hunt, indoors, deep, danger, puppy, ranks, daynight, geigertool, words];

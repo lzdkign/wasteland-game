@@ -7,6 +7,7 @@ import { beacon } from './marker.js';
 import { heightAt, world } from '../world.js';
 import { M } from '../materials.js';
 import { iconURL } from '../icons.js';
+import { BunkerHome } from './bunkerRoom.js';
 
 const pos = { x: -48, z: -28 };
 const BTN = [
@@ -47,6 +48,10 @@ export default {
     this.btn3d = BTN.map((b, i) => { const m = new THREE.Mesh(new THREE.BoxGeometry(.3, .3, .07), new THREE.MeshStandardMaterial({ color: b.hex, emissive: b.hex, emissiveIntensity: .25, roughness: .35 })); m.position.set(1.7 + (i % 2 ? .19 : -.19), 1.5 + (i < 2 ? .19 : -.19), 2.14); g.add(m); return m; });
     const lamp = new THREE.Mesh(new THREE.SphereGeometry(.07, 12, 8), new THREE.MeshStandardMaterial({ color: 0x220000, emissive: 0xff3322, emissiveIntensity: 1.5 })); lamp.position.set(1.7, 2.08, 2.1); g.add(lamp); this.lamp = lamp.material;
     world.addBox(x, z, 2.6, 2.1, .5);
+    // world position of the doorway (group is rotated)
+    const ry = .5; this.doorWorld = { x: x + Math.sin(ry) * 2.25, z: z + Math.cos(ry) * 2.25 };
+    this.home = BunkerHome; BunkerHome.build(ctx);
+    if (ctx.save.bunkerOpen) { this.opening = 1; this.door.position.x = -1.5; this.warm.emissiveIntensity = 1.6; this.lamp.emissive.setHex(0x33ff55); }
     // the panel overlay (big touch buttons)
     const ov = this.ov = document.createElement('div'); ov.id = 'bunkerov';
     ov.innerHTML = `<div class="bk-panel"><div class="bk-top"><div class="bk-lamps">${'<i></i>'.repeat(LENGTHS.length)}</div><div class="bk-grille"><span></span><b class="w1"></b><b class="w2"></b><b class="w3"></b></div><div class="bk-bulb"></div></div>
@@ -114,7 +119,7 @@ export default {
     const ctx = this.ctx; this.state = 'win'; this.setBulb('green');
     const first = ctx.points.add('bunker_win', 25, null, { icon: 'bunker', color: '#5aa0e8' });
     if (!first) ctx.points.add('bunker_win_' + Date.now(), 10, null, { icon: 'bunker', color: '#5aa0e8' });
-    ctx.Narrator.play('bunker_win', { prio: 6 }); ctx.Sfx.win(); ctx.ui.celebrate(); ctx.save.stars = (ctx.save.stars || 0) + 1; ctx.save.write(); if (ctx.ranks) ctx.ranks.mission('bunker');
+    ctx.Narrator.play('bunker_win', { prio: 6 }); ctx.Sfx.win(); ctx.ui.celebrate(); ctx.save.stars = (ctx.save.stars || 0) + 1; ctx.save.bunkerOpen = true; ctx.save.write(); if (ctx.ranks) ctx.ranks.mission('bunker');
     for (let i = 0; i < 8; i++) { this.light(i % 4, 160); await sleep(180); }
     await sleep(900); if (tok !== this.token) return;
     this.ov.classList.remove('on'); this.opening = 0.001; ctx.Sfx.whir(); ctx.Sfx.thud();
@@ -130,9 +135,17 @@ export default {
   },
   update(dt, ctx) {
     this.marker.update(dt);
-    // door slides sideways after a win, warm light inside; closes again slowly later
-    if (this.opening) { this.opening = Math.min(1, this.opening + dt * .45); const e = 1 - Math.pow(1 - this.opening, 3); this.door.position.x = -e * 1.5; this.warm.emissiveIntensity = e * 1.6; this.lamp.emissive.setHex(0x33ff55); if (this.opening >= 1) { this.openT = (this.openT || 0) + dt; if (this.openT > 25) { this.opening = 0; this.openT = 0; this.closing = 1; } } }
+    // door slides sideways after a win and STAYS open (saved); warm light inside
+    const stayOpen = !!(this.ctx && this.ctx.save && this.ctx.save.bunkerOpen) || this.opening >= 1;
+    if (this.opening) { this.opening = Math.min(1, this.opening + dt * .45); const e = 1 - Math.pow(1 - this.opening, 3); this.door.position.x = -e * 1.5; this.warm.emissiveIntensity = e * 1.6; this.lamp.emissive.setHex(0x33ff55); }
+    else if (stayOpen) { this.door.position.x = -1.5; this.warm.emissiveIntensity = 1.6; this.lamp.emissive.setHex(0x33ff55); this.opening = 1; }
     else if (this.closing) { this.closing = Math.max(0, this.closing - dt * .3); this.door.position.x = -this.closing * 1.5; this.warm.emissiveIntensity = this.closing * 1.6; if (!this.closing) this.lamp.emissive.setHex(0xff3322); }
+    // walk in when the door is open
+    if (stayOpen && this.home && !this.home.inside && ctx.realm === 'world' && !this.active && ctx.started) {
+      const dw = this.doorWorld, p = ctx.hero.pos;
+      if (dw && Math.hypot(p.x - dw.x, p.z - dw.z) < 1.15) this.home.goIn(false);
+    }
+    if (this.home) this.home.update(dt, ctx);
     if (!this.active) { if (!this.opening) { const k = Math.floor(performance.now() / 700) % 4; this.btn3d.forEach((m, i) => m.material.emissiveIntensity = i === k ? 1.6 : .25); } return; }
     if (Math.hypot(ctx.hero.pos.x - pos.x, ctx.hero.pos.z - pos.z) > 25) return this.stop(ctx, true);
     if (this.state === 'input') { this.idle += dt; if (this.idle > 12) { this.idle = 0; ctx.Narrator.play('bunker_hint', { prio: 4 }); const tok = this.token; this.state = 'oops'; (async () => { await this.waitVoice(tok, 5000); if (tok === this.token) this.show(tok); })(); } }

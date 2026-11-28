@@ -150,6 +150,47 @@ export const Sfx = {
       this._chase = null;
     }
   },
+  bunkerRadio(on) {
+    if (!this.ctx) return;
+    if (on) {
+      if (this._radio) { this._radio.g.gain.setTargetAtTime(.06, this.t(), .2); return; }
+      const c = this.ctx, sr = c.sampleRate, dur = 8, n = Math.floor(sr * dur);
+      if (!this._radioB) {
+        const b = c.createBuffer(1, n, sr), d = b.getChannelData(0);
+        for (let i = 0; i < n; i++) {
+          const tm = i / sr;
+          const pad = 0.12 * Math.sin(2 * Math.PI * 196 * tm) * (0.5 + 0.5 * Math.sin(2 * Math.PI * 0.2 * tm));
+          const pad2 = 0.08 * Math.sin(2 * Math.PI * 246.9 * tm) * (0.5 + 0.5 * Math.sin(2 * Math.PI * 0.13 * tm + 1));
+          const tick = ((tm * 2) % 1 < 0.03) ? 0.04 * Math.sin(2 * Math.PI * 880 * tm) * Math.exp(-((tm * 2) % 1) * 20) : 0;
+          d[i] = Math.max(-0.5, Math.min(0.5, pad + pad2 + tick));
+        }
+        this._radioB = b;
+      }
+      const src = c.createBufferSource(); src.buffer = this._radioB; src.loop = true;
+      const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 1200;
+      const g = c.createGain(); g.gain.value = 0; g.gain.linearRampToValueAtTime(.06, this.t() + .4);
+      src.connect(fl); fl.connect(g); g.connect(this.master); src.start();
+      this._radio = { src, g };
+    } else if (this._radio) {
+      const tm = this.t(); this._radio.g.gain.setTargetAtTime(0, tm, .25);
+      try { this._radio.src.stop(tm + .8); } catch (e) {}
+      this._radio = null;
+    }
+  },
+  snore() { this.tone(140, .5, { g: .1, type: 'sine', slide: .7 }); this.tone(120, .7, { g: .08, type: 'sine', slide: .6, at: .45 }); this.burst({ dur: .4, f: 200, q: .6, g: .06, type: 'lowpass', at: .1 }); },
+  lullaby() { [392, 440, 392, 349, 329, 349, 392].forEach((f, i) => this.tone(f, .45, { g: .07, at: i * .4, type: 'sine' })); },
+  crunch() { this.burst({ dur: .12, f: 1800, q: 1.2, g: .2, type: 'bandpass' }); this.burst({ dur: .1, f: 900, q: .8, g: .14, type: 'highpass', at: .08 }); this.burst({ dur: .08, f: 2400, q: 1, g: .1, at: .16 }); },
+  slurp() { this.tone(320, .35, { g: .1, type: 'sine', slide: .55 }); this.tone(260, .4, { g: .08, type: 'sine', slide: .5, at: .2 }); this.burst({ dur: .3, f: 400, q: .7, g: .08, type: 'lowpass' }); },
+  geiger(heat) {
+    // heat 0..1 — faster clicks when hotter; silent when put away (don't call)
+    if (!this.ctx || heat <= 0) return;
+    const now = this.t(), gap = 0.08 + (1 - heat) * 0.85;
+    if (this._gT && now - this._gT < gap) return;
+    this._gT = now;
+    const g = 0.05 + heat * 0.14;
+    this.burst({ dur: .012, f: 2800 + heat * 800, q: .6, g, type: 'highpass' });
+    this.burst({ dur: .006, f: 1800, q: 1, g: g * .6 });
+  },
   animal(id) {
     if (id === 'cow') { this.tone(180, .7, { g: .2, type: 'sawtooth', slide: .55 }); this.tone(120, .85, { g: .14, type: 'square', slide: .6, at: .05 }); this.burst({ dur: .5, f: 200, q: .8, g: .16, type: 'lowpass' }); }
     else if (id === 'owl') { this.tone(420, .28, { g: .16, type: 'sine', slide: .75 }); this.tone(380, .32, { g: .16, type: 'sine', slide: .78, at: .38 }); }

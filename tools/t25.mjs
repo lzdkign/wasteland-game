@@ -14,9 +14,9 @@ const goWorld = () => E(() => { const ctx = window.__game.ctx; if (ctx.realm !==
 await page.goto(process.env.URL || 'http://localhost:8817/'); await page.waitForFunction(() => window.__ready, null, { timeout: 120000 }); await page.click('#enter', { force: true }); await W(800);
 await E(() => { localStorage.removeItem('wasteland.v1'); window.__game.ctx.points.reset(); window.__game.ctx.Narrator.stop(); window.__game.danger.auto = false; });
 
-const knobs = await E(() => { const d = window.__game.danger; return { r: d.CHASE_R, grace: d.CHASE_GRACE, spd: d.CHASE_SPD, burst: d.CHASE_BURST, first: d.FIRST_AUTO, gap: d.STORM_GAP, stormT: d.STORM_T, run: d.HERO_RUN }; });
+const knobs = await E(() => { const d = window.__game.danger; return { r: d.CHASE_R, grace: d.CHASE_GRACE, spd: d.CHASE_SPD, burst: d.CHASE_BURST, first: d.FIRST_AUTO, firstVar: d.FIRST_VAR, gap: d.STORM_GAP, gapVar: d.STORM_GAP_VAR, stormT: d.STORM_T, run: d.HERO_RUN, wait: +d.wait.toFixed(1) }; });
 ok('chase trigger is ~10 ft (3 m), zombies 85–90% of run speed, short grace', knobs.r === 3 && knobs.grace === 3 && knobs.spd >= 3.2 * 0.85 && knobs.spd <= 3.2 * 0.9 && knobs.burst > knobs.spd, JSON.stringify(knobs));
-ok('storms last 30 s and auto-trigger about every 3–4 min', knobs.stormT === 30 && knobs.first === 210 && knobs.gap === 200, JSON.stringify(knobs));
+ok('storms last 30 s; first in 60–90 s, then every 60–120 s', knobs.stormT === 30 && knobs.first === 60 && knobs.firstVar === 30 && knobs.gap === 60 && knobs.gapVar === 60 && knobs.wait >= 60 && knobs.wait <= 90, JSON.stringify(knobs));
 
 // ---- ranks start as Rookie, badge on HUD ----
 ok('start as Rookie on the HUD', await E(() => document.querySelector('#rankbadge').dataset.id === 'rookie'));

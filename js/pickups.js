@@ -72,3 +72,17 @@ function makeTreasure(id) {
   else { mesh(body, 'tr_cb', () => new THREE.BoxGeometry(.5, .28, .32), M.paint(0x6b4426, .8)); mesh(body, 'tr_cl', () => new THREE.CylinderGeometry(.16, .16, .5, 14, 1, false, 0, Math.PI), M.paint(0x6b4426, .8), 0, .14, 0, 0, 0, Math.PI / 2); for (const sx of [-.18, .18]) mesh(body, 'tr_cbd', () => new THREE.BoxGeometry(.04, .3, .34), gold, sx, .02, 0); mesh(body, 'tr_cg', () => new THREE.BoxGeometry(.42, .02, .26), M.emissive(0xffd76a, 1.8), 0, .145, 0); body.position.y = .14; }
   g.userData.kind = id; return g;
 }
+
+
+// A visible collectible must always be pickable. After a reload the interior is rebuilt
+// with the original ids, but save.pts.got still lists them, so points.add() would refuse
+// the pickup and leave a glowing item you cannot take. Mint a fresh generation first.
+export const RESPAWN = 150;
+export function freshPickupId(item, points) {
+  if (!item.baseId) item.baseId = item.id;
+  if (!item.gen) item.gen = 1;
+  if (points && points.has && points.has(item.id)) {
+    do { item.gen += 1; item.id = item.baseId + '_' + item.gen; } while (points.has(item.id));
+  }
+  return item.id;
+}

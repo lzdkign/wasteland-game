@@ -13,7 +13,7 @@ import { iconURL } from '../icons.js';
 import { glowSprite } from '../pickups.js';
 
 const WARN = 7, STORM_T = 30, COOL = 90, CHASE_COOL = 40;
-const FIRST_AUTO = 210, STORM_GAP = 200, STORM_GAP_VAR = 40; // ~3.5 min first, then 3.3–4 min
+const FIRST_AUTO = 60, FIRST_VAR = 30, STORM_GAP = 60, STORM_GAP_VAR = 60; // first 60–90 s, then every 60–120 s
 const HIDE_R = 3.4, REACH = 14, CHASE_R = 3, CHASE_GRACE = 3;
 const HERO_RUN = 3.2, CHASE_SPD = HERO_RUN * 0.88, CHASE_BURST = HERO_RUN * 0.98, BURST_T = 1.2;
 const $ = s => document.querySelector(s);
@@ -44,9 +44,10 @@ function hut(scene, x, z) {
 
 const danger = {
   id: 'danger', auto: true, kind: null, state: 'idle', t: 0, age: 0, cool: 0, wait: FIRST_AUTO, storm: 0, hides: [], lit: [], extra: null,
-  FIRST_AUTO, STORM_GAP, STORM_T, CHASE_R, CHASE_GRACE, CHASE_SPD, CHASE_BURST, BURST_T, HERO_RUN,
+  FIRST_AUTO, FIRST_VAR, STORM_GAP, STORM_GAP_VAR, STORM_T, CHASE_R, CHASE_GRACE, CHASE_SPD, CHASE_BURST, BURST_T, HERO_RUN,
   build(ctx) {
     this.ctx = ctx;
+    this.wait = FIRST_AUTO + Math.random() * FIRST_VAR;
     // permanent hide huts in open land so a glowing spot is never far
     const huts = [[-78, 72], [32, 88], [78, 80], [0, 70], [-40, 68], [40, 68], [0, 48], [-55, 64], [55, 64], [-20, 78], [18, 78]];
     this.spots = [];
@@ -77,6 +78,8 @@ const danger = {
     this.spots.push({ x: 8.5, z: 96.8, r: 3.6, kind: 'tent', icon: 'hanger' });
     this.spots.push({ x: 6, z: 106, r: 3.6, kind: 'tent', icon: 'tent' });
     for (const b of area.buildings || []) this.spots.push({ x: b.door.x, z: b.door.z, r: 3.2, kind: 'door', icon: 'door' });
+    const bun = (ctx.GAMES || []).find(g => g.id === 'bunker');
+    if (bun) this.spots.push({ x: (bun.doorWorld && bun.doorWorld.x) || bun.pos.x, z: (bun.doorWorld && bun.doorWorld.z) || (bun.pos.z - 3), r: 3.4, kind: 'door', icon: 'bunker' });
     for (const c of area.closets || []) this.spots.push({ x: c.front.x, z: c.front.z, r: 3.2, kind: 'closet', icon: 'hanger' });
   },
   nearest(p) {
@@ -151,6 +154,7 @@ const danger = {
     setTimeout(() => {
       // always lift the fade, even if this event was cancelled, so a stuck fade can't hide play buttons
       if (tok !== this.token) { ctx.ui.fade(false); return; }
+      if (ctx.realm !== 'world' && ctx.realmOwner && ctx.realmOwner.leaveRealm) ctx.realmOwner.leaveRealm(true);
       const m = ctx.area.medic; ctx.place(m.x, m.z + 2.2, Math.PI);
       if (kind !== 'chase') ctx.S.infected = false;
       this.clear(true); setTimeout(() => ctx.ui.fade(false), 280);

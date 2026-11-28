@@ -34,7 +34,7 @@ addEventListener('resize', resize); addEventListener('orientationchange', () => 
 
 const controls = new Controls(camera, canvas, $('#stick'), $('#stick-knob'));
 Narrator.init(); Narrator.on((ev, id) => { if (ev === 'change') UI.caption(id); if (ev === 'ended' || ev === 'stop') UI.caption(null); });
-const save = Object.assign({ write() { try { localStorage.setItem('wasteland.v1', JSON.stringify({ stars: this.stars, suit: this.suit, hunt: this.hunt, pts: this.pts, rank: this.rank, missions: this.missions, puppy: this.puppy })); } catch (e) { } } }, (() => { try { return JSON.parse(localStorage.getItem('wasteland.v1')) || {}; } catch (e) { return {}; } })());
+const save = Object.assign({ write() { try { localStorage.setItem('wasteland.v1', JSON.stringify({ stars: this.stars, suit: this.suit, hunt: this.hunt, pts: this.pts, rank: this.rank, missions: this.missions, puppy: this.puppy, bunkerOpen: this.bunkerOpen, bunkerPrize: this.bunkerPrize })); } catch (e) { } } }, (() => { try { return JSON.parse(localStorage.getItem('wasteland.v1')) || {}; } catch (e) { return {}; } })());
 
 let hero, area, grass, light, gates = [], crews = [], infected = [], thumbs = {}, activeGame = null, started = false;
 const S = { zone: 'safe', saidZone: {}, warned: {}, okSaid: {}, near: {}, infected: false, exposure: 0, remind: 0, zombieSaid: -1e9, safeSaid: -1e9, depth: 0, t: 0, nearWard: false };
@@ -59,7 +59,7 @@ const ctx = {
   place(x, z, heading) { hero.place(x, z, heading); controls.snapBehind(heading); grass.update(0, hero.pos); controls.update(1, hero); updateSun(); },
 };
 let realmHidden = null;
-const overlayOpen = () => UI.wardrobeOpen() || $('#mapov').classList.contains('on') || MODES.some(m => m.isOpen && m.isOpen());
+const overlayOpen = () => UI.wardrobeOpen() || $('#mapov').classList.contains('on') || MODES.some(m => m.isOpen && m.isOpen()) || !!(document.querySelector('#bunkereat.on, #wordov.on'));
 
 async function build() {
   await step('Loading', 0);
@@ -141,11 +141,21 @@ function updateSun() { const p = hero.pos; light.sun.position.set(p.x - 30, p.y 
 // ---------- actions ----------
 function nearWardrobe() { return area.wardrobes.some(w => Math.hypot(hero.pos.x - w.x, hero.pos.z - w.z) < w.r); }
 function wear(id, silent) {
-  hero.wear(id); save.suit = id; save.write(); UI.setSuitBadge(thumbs[id], SUIT[id].icon); UI.markWorn(id);
-  if (!silent) { Sfx.zip(); Narrator.play('suit_' + id, { prio: 5 }); }
+  if (id === 'P') { if (hero.suit !== 'P') ctx.lastSuit = hero.suit; }
+  else ctx.lastSuit = id;
+  hero.wear(id);
+  if (id !== 'P') { save.suit = id; save.write(); }
+  UI.setSuitBadge(thumbs[id] || thumbs[ctx.lastSuit || 'D'], SUIT[id] ? SUIT[id].icon : '#7eb3e0'); UI.markWorn(id);
+  if (!silent) { Sfx.zip(); Narrator.play(id === 'P' ? 'bunker_pj' : ('suit_' + id), { prio: 5 }); }
 }
+function wearLastSuit(line) {
+  const id = ctx.lastSuit && ctx.lastSuit !== 'P' ? ctx.lastSuit : (save.suit && save.suit !== 'P' ? save.suit : 'D');
+  wear(id, true); if (line) Narrator.play(line, { prio: 5 }); Sfx.zip();
+}
+ctx.wearLastSuit = wearLastSuit; ctx.wearSuit = (id, silent) => wear(id, silent);
 const api = {
-  wear(id) { if (!nearWardrobe()) { UI.closeWardrobe(); Narrator.play('suit_far', { prio: 5 }); return; } wear(id); setTimeout(() => UI.closeWardrobe(), 700); },
+  wear(id) { if (id === 'P') { wear('P'); return; } if (!nearWardrobe()) { UI.closeWardrobe(); Narrator.play('suit_far', { prio: 5 }); return; } wear(id); setTimeout(() => UI.closeWardrobe(), 700); },
+  wearLastSuit,
   openWardrobe() { if (activeGame) return; MODES.forEach(m => m.closeMenu && m.closeMenu()); if (!nearWardrobe()) { Narrator.play('suit_far', { prio: 5 }); UI.flash('hanger', '#f4d21b'); return; } UI.openWardrobe(hero.suit); Narrator.play('wardrobe', { prio: 3 }); },
   openMap() { if (activeGame) activeGame.stop(ctx, true); MODES.forEach(m => m.closeMenu && m.closeMenu()); UI.openMap(hero.pos); Narrator.play('map_open', { prio: 3 }); },
   replay() { Narrator.replay(); },
@@ -225,6 +235,7 @@ function closets(dt) {
     const din = Math.hypot(p.x - c.inside.x, p.z - c.inside.z);
     if (din < 1.25 && !S.inCloset) {
       S.inCloset = c.ring.id;
+      if (hero.suit === 'P') wearLastSuit('bunker_pj_warn');
       if (hero.level < c.ring.level) {
         UI.fade(true); Sfx.zip();
         setTimeout(() => { wear(c.ring.id, true); setTimeout(() => UI.fade(false), 150); Sfx.zip(); }, 380);
@@ -277,6 +288,8 @@ function updateTalkBubbles() {
 }
 function tryTalk(sx, sy) {
   if (!started || overlayOpen() || activeGame) return false;
+  const words = MODES.find(m => m.id === 'words');
+  if (words && words.tryTap(sx, sy)) return true;
   // puppy tap-to-start / resume
   const pup = MODES.find(m => m.id === 'puppy');
   if (pup && ctx.realm === 'world' && (pup.state === 'wait' || pup.state === 'seek')) {
@@ -337,7 +350,7 @@ build().catch(e => { console.error(e); loadState.dataset.t = 'Error: ' + e.messa
 window.__game = {
   get hero() { return hero; }, controls, camera, scene, UI, api, GAMES, S, get crews() { return crews; }, get infected() { return infected; },
   teleport(x, z, h = 0) { hero.place(x, z, h); controls.snapBehind(h); grass.update(0, hero.pos); },
-  wear: (id) => wear(id, true), start() { $('#enter').click(); },
+  wear: (id) => wear(id, true), wearLastSuit, start() { $('#enter').click(); },
   tapPlay() { if (UI._act) UI._act(); },
   pump(dt = 0.05) { people(dt); games(dt); zones(dt); for (const z of infected) z.update(dt, hero.pos); if (ctx.guide) ctx.guide.present(dt, ctx); },
   talkTo(who) { const list = crews.slice(); const ind = MODES.find(m => m.id === 'indoors'); if (ind && ind.crew) list.push(ind.crew); const c = typeof who === 'string' ? list.find(x => who === 'medic' ? x.medic : who === 'vet' ? x.vet : who === 'indoor' ? x.indoor : x.ring && x.ring.id === who) : who; return c ? c.talk(ctx) : null; },

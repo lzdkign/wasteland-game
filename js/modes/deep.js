@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 import { M } from '../materials.js';
 import { TRAIL, depthAt, heightAt, world } from '../world.js';
-import { makePickup, glowSprite, TREASURES } from '../pickups.js';
+import { makePickup, glowSprite, TREASURES, RESPAWN, freshPickupId } from '../pickups.js';
 import { iconURL } from '../icons.js';
 import { pictoSign } from '../build.js';
 
@@ -19,7 +19,7 @@ const TALKS = [[200, 'deep_d1'], [500, 'deep_d2'], [900, 'deep_d3'], [1500, 'dee
 const U = (() => { const l = Math.hypot(TRAIL.x, TRAIL.z); return { x: TRAIL.x / l, z: TRAIL.z / l }; })();
 
 const deep = {
-  id: 'deep', on: false, chunks: new Map(), treas: new Map(), t: 0, talked: new Set(), armed: true, maxS: 0,
+  id: 'deep', on: false, chunks: new Map(), treas: new Map(), took: Object.create(null), t: 0, talked: new Set(), armed: true, maxS: 0,
   build(ctx) {
     this.ctx = ctx; const { scene } = ctx;
     // trailhead arch: two dark posts, a crossbeam, two warm lanterns, a moon sign
@@ -81,8 +81,15 @@ const deep = {
     const s = Math.max(0, this.sNow), ci = Math.floor(s / CH), want = new Set([ci - 1, ci, ci + 1, ci + 2].filter(i => i >= 0));
     for (const [i, g] of this.chunks) if (!want.has(i)) { this.root.remove(g); g.traverse(o => { if (o.geometry && o.userData.own) o.geometry.dispose(); }); this.chunks.delete(i); }
     for (const i of want) if (!this.chunks.has(i)) this.chunks.set(i, this.chunk(i));
-    for (let k = 0; k < 40; k++) { const tr = treasureAt(k); if (tr.s > s + 220) break; const id = 'deep_' + k; if (Math.abs(tr.s - s) < 220 && !this.treas.has(id) && !this.ctx.points.has(id)) this.treas.set(id, this.treasure(id, tr)); }
-    for (const [id, o] of this.treas) if (Math.abs(o.s - s) > 260 || this.ctx.points.has(id) && !o.popping) { this.root.remove(o.g); this.treas.delete(id); }
+    for (let k = 0; k < 40; k++) {
+      const tr = treasureAt(k); if (tr.s > s + 220) break;
+      const base = 'deep_' + k; if (Math.abs(tr.s - s) >= 220 || this.treas.has(base)) continue;
+      const item = { id: base, baseId: base, gen: 1 };
+      if (this.ctx.points.has(item.id) && this.took[base] && this.t - this.took[base] < RESPAWN) continue;
+      if (this.ctx.points.has(item.id)) freshPickupId(item, this.ctx.points);
+      this.treas.set(base, this.treasure(item, tr));
+    }
+    for (const [base, o] of this.treas) if (Math.abs(o.s - s) > 260 && !o.popping) { this.root.remove(o.g); this.treas.delete(base); }
   },
   chunk(i) {
     const g = new THREE.Group(), s0 = i * CH, R = (() => { let v = i * 9301 + 49297; return () => (v = (v * 233280 + 1) % 2147483647) / 2147483647; })();
@@ -101,13 +108,13 @@ const deep = {
     for (const [list, mat] of [[posts, M.paint(0x2e2318, .9)], [lans, this.lanMat], [stems, this.stemMat], [caps, this.capMat]]) if (list.length) { const mm = new THREE.Mesh(mergeGeometries(list), mat); mm.userData.own = true; g.add(mm); list.forEach(q => q.dispose()); }
     this.root.add(g); return g;
   },
-  treasure(id, tr) {
-    const g = new THREE.Group(), x = pathX(tr.s) + 1.1; g.position.set(x, 0, -tr.s);
+  treasure(item, tr) {
+    const g = new THREE.Group(), x = pathX(tr.s) + 1.1; g.position.set(x, 0, -tr.s); const id = item.id;
     const ped = new THREE.Mesh(new THREE.CylinderGeometry(.45, .55, .25, 14), M.concrete(0x8a8a86)); ped.position.y = .12; ped.castShadow = true; g.add(ped);
     const m = makePickup(tr.id); m.scale.setScalar(1.6); m.position.y = .25; g.add(m);
     const gl = glowSprite(tr.color, 2.6, .8); gl.position.y = .8; g.add(gl);
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(.08, .3, 14, 10, 1, true), new THREE.MeshBasicMaterial({ color: tr.color, transparent: true, opacity: .22, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); beam.position.y = 7; g.add(beam);
-    this.root.add(g); return { g, m, gl, s: tr.s, x, z: -tr.s, tr, popping: 0 };
+    this.root.add(g); return { g, m, gl, s: tr.s, x, z: -tr.s, tr, popping: 0, id, baseId: item.baseId || id, gen: item.gen || 1 };
   },
   update(dt, ctx) {
     this.t += dt; const p = ctx.hero.pos;
@@ -139,7 +146,7 @@ const deep = {
     for (const [id, o] of this.treas) {
       if (o.popping) { o.popping += dt / .8; o.m.position.y = .25 + o.popping * 1.5; o.m.scale.setScalar(1.6 + o.popping); if (o.popping >= 1) { this.root.remove(o.g); this.treas.delete(id); } continue; }
       o.m.rotation.y += dt * .8; o.gl.material.opacity = .6 + .3 * Math.sin(this.t * 2.5);
-      if (Math.hypot(p.x - o.x, p.z - o.z) < 1.4) { const k2 = +id.split('_')[1]; if (ctx.points.add(id, o.tr.pts, k2 < 8 ? 'deep_r' + k2 : 'deep_rmore', { icon: 'star', color: o.tr.color })) o.popping = .001; }
+      if (Math.hypot(p.x - o.x, p.z - o.z) < 1.7) { freshPickupId(o, ctx.points); const k2 = +(o.baseId || o.id).split('_')[1]; if (ctx.points.add(o.id, o.tr.pts, k2 < 8 ? 'deep_r' + k2 : 'deep_rmore', { icon: 'star', color: o.tr.color })) { o.popping = .001; this.took[o.baseId || o.id] = this.t; } }
     }
     // meter
     this.meter.querySelector('b').textContent = Math.max(0, Math.round(s)) + ' m'; this.meter.querySelector('i').style.width = (k * 100).toFixed(0) + '%';

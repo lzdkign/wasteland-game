@@ -124,7 +124,7 @@ export function buildInterior(spec, X0, Z0) {
     const pick = best.length ? best[Math.floor(R() * best.length)] : spots[k % spots.length]; used.add(spots.indexOf(pick));
     const root = new THREE.Group(); root.position.set(pick[0], 0, pick[1]); const m = makePickup(kind); m.scale.setScalar(1.5); m.rotation.y = R() * 6; root.add(m);
     const gl = glowSprite(KINDS[kind].color, 1.3, .55); gl.position.y = .25; root.add(gl); group.add(root);
-    items.push({ id: spec.id + '_' + k, kind, x: X0 + pick[0], z: Z0 + pick[1], root, glow: gl, room: pick[2] });
+    const iid = spec.id + '_' + k; items.push({ id: iid, baseId: iid, gen: 1, kind, x: X0 + pick[0], z: Z0 + pick[1], root, glow: gl, room: pick[2] });
   });
   // merge the static meshes that share a material (keeps an interior to a few dozen draw calls on phones)
   const buckets = new Map(), itemRoots = new Set(items.map(i => i.root));

@@ -307,3 +307,42 @@ body:has(#soupov.on) #flashbtn, body:has(#soupov.on) #hidehud, body:has(#soupov.
 @media (max-height: 420px) { #radioov .rd-radio { height: 6vh; min-height: 34px; } #radioov .rd-dir { width: 9vh; height: 9vh; min-width: 52px; min-height: 52px; } }
 body:has(#radioov.on) #caption { z-index: 13; }
 body:has(#radioov.on) #flashbtn, body:has(#radioov.on) #hidehud, body:has(#radioov.on) #puphud { display: none; }
+
+/* ---- v0.11 bunker home, geiger tool, word signs ---- */
+#bunkacts { position: fixed; left: 50%; bottom: calc(18px + var(--safe-b)); transform: translateX(-50%); display: none; gap: 10px; z-index: 15; pointer-events: none; }
+#bunkacts.on { display: flex; }
+#bunkacts button { width: 74px; height: 74px; border-radius: 18px; background: rgba(250,246,235,.95); padding: 10px; box-shadow: 0 4px 14px rgba(0,0,0,.4); pointer-events: auto; touch-action: manipulation; opacity: .55; }
+#bunkacts button.near { opacity: 1; box-shadow: 0 0 0 4px #fff, 0 0 16px #ffe27a, 0 4px 14px rgba(0,0,0,.4); }
+#bunkacts button img { width: 100%; height: 100%; }
+#bunkereat { position: fixed; inset: 0; background: rgba(10,8,6,.55); display: none; z-index: 22; align-items: center; justify-content: center; }
+#bunkereat.on { display: flex; }
+#bunkereat .be-panel { position: relative; width: min(520px, 92vw); background: #f4ecd4; border-radius: 24px; padding: 22px 22px 16px; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+#bunkereat p { margin: 0 40px 14px 0; font: 800 22px/1.2 system-ui, sans-serif; color: #161616; }
+#bunkereat .be-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+#bunkereat .be-grid button { height: 110px; border-radius: 18px; background: var(--c, #e8c35a); padding: 12px; box-shadow: 0 3px 10px rgba(0,0,0,.25); touch-action: manipulation; }
+#bunkereat .be-grid img { height: 100%; }
+#bunkereat .be-x { position: absolute; top: 10px; right: 10px; width: 40px; height: 40px; border-radius: 50%; background: #d8342a; padding: 8px; }
+#gtoolbtn { position: fixed; left: calc(280px + var(--safe-l)); bottom: calc(30px + var(--safe-b)); width: 84px; height: 84px; border-radius: 50%; background: rgba(250,246,235,.92); padding: 16px; z-index: 11; box-shadow: 0 4px 14px rgba(0,0,0,.4); touch-action: manipulation; }
+#gtoolbtn.on { background: #9fdc6a; box-shadow: 0 0 0 5px #fff, 0 0 22px #9fdc6a, 0 4px 14px rgba(0,0,0,.4); }
+#gtooldial { position: fixed; right: calc(16px + var(--safe-r)); bottom: calc(110px + var(--safe-b)); width: 160px; height: 160px; display: none; z-index: 14; pointer-events: none; }
+#gtooldial.on { display: block; }
+#gtooldial .gd-body { width: 100%; height: 100%; border-radius: 24px; background: linear-gradient(#6a6e68, #3a3e3a); box-shadow: 0 6px 18px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.2); padding: 10px; position: relative; }
+#gtooldial .gd-trefoil { position: absolute; top: 8px; left: 8px; width: 28px; height: 28px; background-size: cover; }
+#gtooldial .gd-face { position: absolute; left: 16px; right: 16px; top: 28px; height: 86px; border-radius: 50% 50% 0 0; background: #f4ecd4; overflow: visible; box-shadow: inset 0 0 0 3px #161616; }
+#gtooldial .gd-face s { position: absolute; left: 10px; right: 10px; bottom: 0; height: 4px; background: #161616; }
+#gtooldial .gd-needle { position: absolute; left: 50%; bottom: 0; width: 5px; height: 70px; margin-left: -2.5px; background: #d8342a; transform-origin: 50% 100%; transform: rotate(-80deg); border-radius: 3px; z-index: 2; box-shadow: 0 0 0 1px #161616; }
+#gtooldial em { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font: 900 11px/1 system-ui, sans-serif; color: #c8c4b8; letter-spacing: .12em; }
+#wordov { position: fixed; inset: 0; background: rgba(10,8,6,.55); display: none; z-index: 22; align-items: center; justify-content: center; }
+#wordov.on { display: flex; }
+#wordov .wo-card { position: relative; width: min(640px, 94vw); background: #f4ecd4; border-radius: 28px; padding: 28px 24px 18px; box-shadow: 0 10px 40px rgba(0,0,0,.5); text-align: center; }
+#wordov .wo-x { position: absolute; top: 10px; right: 10px; width: 40px; height: 40px; border-radius: 50%; background: #d8342a; padding: 8px; }
+#wordov .wo-word { display: flex; justify-content: center; gap: 8px; margin: 8px 0 16px; }
+#wordov .wo-l { width: 72px; height: 88px; border-radius: 16px; background: #fff; font: 900 48px/88px system-ui, sans-serif; color: #161616; box-shadow: 0 3px 8px rgba(0,0,0,.2); touch-action: manipulation; }
+#wordov .wo-l.on { background: #f4d21b; box-shadow: 0 0 0 4px #161616, 0 0 18px #ffe27a; }
+#wordov .wo-hint { margin: 0; font: 700 16px/1.3 system-ui, sans-serif; color: #4a4034; }
+@media (max-height: 500px) {
+  #gtoolbtn { width: 70px; height: 70px; left: calc(250px + var(--safe-l)); bottom: calc(22px + var(--safe-b)); padding: 12px; }
+  #gtooldial { width: 130px; height: 130px; }
+  #bunkacts button { width: 62px; height: 62px; }
+  #wordov .wo-l { width: 56px; height: 70px; font-size: 36px; line-height: 70px; }
+}

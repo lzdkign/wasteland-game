@@ -213,16 +213,47 @@ Shipped on this increment (quick-fix batch, published so Q can play sooner):
 - Screenshots: `/workspace/wasteland-game-shots/v10-chase-trail.png`, `v10-chase-medic.png`,
   `v10-levelA-guard.png`, `v10-puppy-guide.png`.
 
+## v0.11 — Batch B: storm timing, loot fix, bunker home, Geiger tool, word signs (Nov 28, 2026)
+Two misses from Batch A, then the queued bunker / Geiger / words work.
+
+- Storm frequency (t42u): auto storms now come every 60–120 seconds when you're not in a mini-game
+  or modal (`STORM_GAP` 60 + up to 60), and the first one arrives in about 60–90 seconds
+  (`FIRST_AUTO` 60 + up to 30), not every 3–4 minutes. The 30-second hide timer is unchanged.
+- Collectible pickup (t30u): some respawned items were visible but could not be picked up. Root
+  cause: pickup only succeeded if `points.add(id)` returned true, and `add()` refuses an id already
+  in the persisted `save.pts.got` set. After a reload (or a rebuild of an interior) the meshes came
+  back with the original ids, so they glowed but walking over them did nothing. Fix: every item is
+  born with a `baseId`, and whenever an item is (or becomes) visible, `freshPickupId` mints a new
+  generation until the id is free, so any visible item is always collectible. The same rule applies
+  to Dark Grass treasures (they now respawn after ~150 s too). Pickup reach is a little more
+  generous (1.7 m) so back-room items behind a stepped-aside Level A guard are reachable. A medic
+  wake now leaves an interior realm first so you actually return to camp. Regression:
+  `tools/loot.mjs` (first visit, re-enter after respawn, simulated reload, guarded back rooms,
+  medic wake, Dark Grass respawn).
+- Bunker walk-in home (t40u / t41u): after a Bunker Buttons win the steel door stays open
+  (`save.bunkerOpen`). Walking in fades to a warm Cold War room that is both homey (lamps, bunks
+  with quilts, rug, kitchen with a kettle and cans, table with a board game, posters and kid
+  drawings, soft radio) and cool (blinking console, periscope, big red lever, Hazmat TV). A rare
+  golden GP-5 sits on a pedestal (bonus stars + `bunker_prize`). The bunker is a safe house for
+  storms and chases. Activities with big picture buttons and George: sleep in a bunk (fade, snore
+  and lullaby, skip to morning, "Good morning!"); eat at the kitchen or table (soup, sandwich,
+  apple, cookies; eat sound; small happy bonus); Hazmat TV on the couch (looping kid-safe cartoon);
+  pajamas (bunker only — leaving or a changing closet swaps back to the last suit). Bunker Buttons
+  itself stays Simon/memory. Tests: `tools/home.mjs`.
+- Handheld Geiger counter (t36u): a big picture button, an on-screen dial, and clicks that speed
+  up near radiation (reactor, red zone, warning signs, Dark Grass, hot spots). Silent when put
+  away. Tests: `tools/geigertool.mjs`.
+- Tap-to-read-and-spell words (t42u): twelve short word signs around the world (CAMP, SAFE, GATE,
+  DOOR, SUIT, STAR, MAP, DOG, SOUP, HIDE, HOME, BUNK). Tap one and George reads it, then spells it
+  while the letters light up; tap a letter to hear that letter. Not a scored spelling game.
+  Tests: `tools/words.mjs`.
+- Voice: new and changed lines recorded with George (bunker welcome/prize/activities, Geiger tool,
+  word and letter lines, updated `bunker_win`).
+- Screenshots: `/workspace/wasteland-game-shots/v11-bunker-inside.png`, `v11-bunker-eat.png`,
+  `v11-geiger-reactor.png`, `v11-word-camp.png`.
+
 ## NEXT
-Queued for a later increment (do not start in this publish):
-- Bunker walk-in interior after a Bunker Buttons win (t40u): door stays open and is persisted; fade
-  like other buildings; interior both homey (lamps, bunks, quilts, kitchen, table, radio) and cool
-  (console, periscope, red lever); golden GP-5 reward, narrated welcome, safe house for storms/chases.
-- Bunker activities (t41u): sleep in a bunk (fade, snore/lullaby, skip to morning, "Good morning!");
-  eat at the kitchen/table (picture picker, eat anim, small bonus); Hazmat TV on a couch; pajamas
-  wardrobe (bunker only; leaving or closets swap back).
-- Handheld Geiger counter tool (t36u): big picture button, realistic handheld counter, clicks/needle
-  near radiation, on-screen dial, silent when put away.
-- Readable words; later, spelling/math conversion. Bunker Buttons stays Simon/memory (t36u overrides
-  t35u for Bunker only).
+Queued for a later increment:
+- Spelling/math conversion of other mini-games (not started in this publish). Bunker Buttons stays
+  Simon/memory.
 

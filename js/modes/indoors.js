@@ -3,7 +3,7 @@
 // for points; some buildings are old rusted labs; Level A crew members guard back rooms unless you wear Level A.
 import * as THREE from 'three';
 import { buildInterior } from '../interior.js';
-import { KINDS } from '../pickups.js';
+import { KINDS, RESPAWN, freshPickupId } from '../pickups.js';
 import { picto } from '../icons.js';
 import { Crew } from '../actors.js';
 import { world, heightAt } from '../world.js';
@@ -27,7 +27,7 @@ const indoors = {
     const ctx = this.ctx; if (this.cur || ctx.realm !== 'world') return;
     let it = this.cache.get(b.id); const idx = this.list.indexOf(b);
     if (!it) { it = buildInterior(b, 2000 + idx * 60, 0); ctx.scene.add(it.group); this.cache.set(b.id, it); }
-    for (const i of it.items) { if (i.takenAt && this.t - i.takenAt < 150) i.root.visible = false; else { if (i.takenAt) { i.takenAt = 0; i.gen = (i.gen || 1) + 1; i.id = i.baseId + '_' + i.gen; } i.root.visible = true; } }
+    for (const i of it.items) { if (i.takenAt && this.t - i.takenAt < RESPAWN) i.root.visible = false; else { if (i.takenAt) { i.takenAt = 0; i.gen = (i.gen || 1) + 1; i.id = (i.baseId || i.id) + '_' + i.gen; } if (ctx.points) freshPickupId(i, ctx.points); i.root.visible = true; i.root.position.y = 0; i.root.scale.setScalar(1); } }
     ctx.ui.fade(true); ctx.Sfx.creak();
     const go = () => {
       ctx.setOutdoors(false); ctx.realm = 'indoor'; ctx.realmOwner = this; this.cur = { b, it };
@@ -75,13 +75,14 @@ const indoors = {
     if (Math.random() < dt * .08) ctx.Sfx.tone(1800 + Math.random() * 900, .08, { g: .03, slide: .6 }); // drip
     // collectibles (respawn after ~2.5 minutes so exploring stays exciting)
     for (const i of it.items) {
-      if (!i.root.visible && i.takenAt && this.t - i.takenAt > 150) { i.takenAt = 0; i.gen = (i.gen || 1) + 1; i.id = (i.baseId || i.id) + '_' + i.gen; i.root.visible = true; i.root.position.y = 0; i.root.scale.setScalar(1); }
+      if (!i.root.visible && i.takenAt && this.t - i.takenAt > RESPAWN) { i.takenAt = 0; i.gen = (i.gen || 1) + 1; i.id = (i.baseId || i.id) + '_' + i.gen; i.root.visible = true; i.root.position.y = 0; i.root.scale.setScalar(1); }
+      if (i.root.visible && ctx.points) freshPickupId(i, ctx.points);
       if (!i.root.visible || this.popping.some(q => q.root === i.root)) continue;
       i.glow.material.opacity = .45 + .25 * Math.sin(this.t * 3 + i.x);
       i.root.children[0].rotation.y += dt * .6;
-      if (Math.hypot(p.x - i.x, p.z - i.z) < 1.15) {
+      if (Math.hypot(p.x - i.x, p.z - i.z) < 1.7) {
         const k = KINDS[i.kind], first = !this.said[i.kind]; this.said[i.kind] = true;
-        if (!i.baseId) i.baseId = i.id;
+        freshPickupId(i, ctx.points);
         if (ctx.points.add(i.id, k.pts, 'pts_' + i.kind + (first ? '' : '2'), { icon: k.icon, color: k.color })) { i.takenAt = this.t; this.popping.push({ root: i.root, k: 0 }); }
       }
     }

@@ -75,6 +75,9 @@ export function picto(c, name, x, y, s, col = '#161616') {
     case 'robot': c.lineWidth = 8; c.beginPath(); c.moveTo(0, -78); c.lineTo(0, -96); c.stroke(); circ(0, -98, 9); c.beginPath(); c.roundRect(-36, -78, 72, 52, 10); c.fill(); c.beginPath(); c.roundRect(-46, -18, 92, 68, 10); c.fill();
       c.fillRect(-72, -12, 20, 50); c.fillRect(52, -12, 20, 50); c.fillRect(-34, 52, 24, 38); c.fillRect(10, 52, 24, 38); c.fillStyle = '#fff'; circ(-16, -54, 10); circ(16, -54, 10); c.fillRect(-18, -38, 36, 6);
       c.fillStyle = '#ff5a3a'; circ(-14, 10, 7); c.fillStyle = '#9fdc6a'; circ(8, 10, 7); c.fillStyle = '#f2c318'; circ(28, 10, 7); break;
+    case 'apple': c.beginPath(); c.arc(0, 10, 58, 0, 7); c.fill(); c.lineWidth = 9; c.beginPath(); c.moveTo(0, -40); c.quadraticCurveTo(18, -70, 8, -86); c.stroke(); c.fillStyle = '#2f8a3a'; c.beginPath(); c.ellipse(22, -50, 22, 10, .5, 0, 7); c.fill(); break;
+    case 'cookie': circ(0, 0, 70); c.fillStyle = '#6b3a18'; for (const [x, y, r] of [[-22, -10, 10], [18, 8, 12], [-6, 28, 8], [28, -24, 9], [-30, 20, 7], [8, -32, 8]]) circ(x, y, r); break;
+    case 'sandwich': P([[-82, 8], [0, -78], [82, 8], [82, 52], [-82, 52]]); c.fillStyle = '#fff'; c.fillRect(-68, 4, 136, 10); c.fillRect(-64, 20, 128, 8); c.fillRect(-72, 36, 144, 10); break;
     case 'clock': c.lineWidth = 12; circ(0, 0, 70, false); c.beginPath(); c.moveTo(0, -45); c.lineTo(0, 0); c.lineTo(32, 18); c.stroke(); break;
   }
   c.restore();
