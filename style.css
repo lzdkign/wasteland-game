@@ -204,3 +204,25 @@ body:has(#bunkerov.on) #caption { z-index: 13; }
 @keyframes ffbump { 50% { transform: scale(1.14); } }
 .ff-fly { position: fixed; z-index: 30; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, #fffde0 0 20%, #e6ff6a 40%, rgba(200,255,60,0) 72%); transition: transform .55s cubic-bezier(.5,-0.3,.7,1); }
 @media (max-height: 420px) { #ffov { top: calc(76px + var(--safe-t)); } #ffov .ff-box { width: 62px; height: 78px; } }
+
+/* v0.7: ranks, flashlight, danger hide hint, puppy HUD */
+#rankbadge { position: absolute; top: calc(166px + var(--safe-t)); left: calc(16px + var(--safe-l)); width: 52px; height: 52px; border-radius: 50%; background: #b8b3a6 center/80% no-repeat; border: 4px solid #b8b3a6; box-shadow: 0 3px 10px rgba(0,0,0,.4); pointer-events: auto; }
+#rankbadge.pop { animation: scorepop .6s ease; }
+#flashbtn { position: fixed; left: calc(190px + var(--safe-l)); bottom: calc(30px + var(--safe-b)); width: 84px; height: 84px; border-radius: 50%; background: rgba(250,246,235,.92); padding: 16px; z-index: 11; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+#flashbtn.on { background: #f4d21b; box-shadow: 0 0 0 5px #fff, 0 0 22px #ffe27a, 0 4px 14px rgba(0,0,0,.4); }
+#hidehud, #puphud { position: fixed; right: calc(16px + var(--safe-r)); top: calc(100px + var(--safe-t)); width: 86px; height: 86px; z-index: 12; display: none; pointer-events: none; }
+#hidehud.on, #puphud.on { display: block; }
+#hidehud .pic, #puphud .pic { width: 70px; height: 70px; margin: 8px auto 0; border-radius: 16px; background: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+#hidehud .arr, #puphud .arr { position: absolute; left: 50%; top: 72px; width: 0; height: 0; margin-left: -12px; border: 12px solid transparent; border-top-color: #ffd21a; filter: drop-shadow(0 2px 2px #000); transform-origin: 12px -36px; }
+#puphud .arr { border-top-color: #ff9ad2; }
+#hidehud .ring { position: absolute; inset: 0; border-radius: 50%; border: 6px solid rgba(255,210,26,.25); background: conic-gradient(#ffd21a calc(var(--t, 1) * 360deg), rgba(20,18,14,.35) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px)); mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px)); }
+#hidehud.chase .ring { background: conic-gradient(#ff8a3d calc(var(--t, 1) * 360deg), rgba(20,18,14,.35) 0); }
+#vignette.night { background: radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(16,24,48,.5) 100%); opacity: .5 !important; }
+#vignette.storm { background: radial-gradient(ellipse at center, rgba(50,140,40,.12) 30%, rgba(30,90,25,.7) 100%); opacity: .7 !important; }
+@media (max-height: 500px) {
+  #rankbadge { top: calc(142px + var(--safe-t)); width: 44px; height: 44px; }
+  #flashbtn { width: 70px; height: 70px; left: calc(168px + var(--safe-l)); padding: 12px; }
+  #hidehud, #puphud { width: 70px; height: 70px; }
+  #hidehud .pic, #puphud .pic { width: 56px; height: 56px; }
+}
+body:has(#bunkerov.on) #flashbtn, body:has(#bunkerov.on) #hidehud, body:has(#bunkerov.on) #puphud { display: none; }

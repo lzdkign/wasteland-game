@@ -63,7 +63,7 @@ export default {
     ctx.Sfx.chime(); this.el.querySelectorAll('.gc-found b')[this.found - 1].classList.add('got');
     const win = this.found >= ROUNDS;
     ctx.Narrator.play(win ? 'geiger_win' : 'geiger_found', { prio: 5 });
-    if (win) { ctx.Sfx.win(); ctx.ui.celebrate(); ctx.save.stars = (ctx.save.stars || 0) + 1; ctx.save.write(); }
+    if (win) { ctx.Sfx.win(); ctx.ui.celebrate(); ctx.save.stars = (ctx.save.stars || 0) + 1; ctx.save.write(); if (ctx.ranks) ctx.ranks.mission('geiger'); }
     setTimeout(() => {
       this.crate.visible = false; this.busy = false;
       if (win) this.stop(ctx, false); else this.hide(ctx);

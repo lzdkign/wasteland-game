@@ -32,7 +32,9 @@ Structure:
   js/games/*.js      one file per mini-game; list in js/games/index.js. geiger.js, bunker.js (Simon-style panel) and firefly.js (tap-to-catch) are full examples;
                      placeholder.js makes "coming soon" games (soup, radio) — swap one for a real file.
   js/modes/*.js      modes that run alongside exploring (list in js/modes/index.js): hunt.js = scavenger hunt,
-                     score.js = points counter, indoors.js = enterable buildings + indoor Level A crew, deep.js = the Dark Grass path
+                     score.js = points counter, indoors.js = enterable buildings + indoor Level A crew, deep.js = the Dark Grass path,
+                     danger.js = radiation storms + zombie chases + hide spots, puppy.js = puppy rescue, ranks.js = badges,
+                     daynight.js = day/night cycle + flashlight
   js/interior.js     builds a building's rooms on demand (offices/storage or rusted labs, collectibles, guard spot)
   js/pickups.js      collectible models: gas mask, oxygen tank, Soviet GP-5, deep treasures
   js/figure.js       suits (SUITS list + DRESS functions) on the auto-rigged people (js/rig.js, js/people.js)

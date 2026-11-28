@@ -155,7 +155,7 @@ export default {
     const ctx = this.ctx; this.state = 'win'; ctx.ui.clearAction();
     const first = ctx.points.add('firefly_win', 20, null, { icon: 'firefly', color: '#f6e45a' });
     if (!first) ctx.points.add('firefly_win_' + Date.now(), 5, null, { icon: 'firefly', color: '#f6e45a' });
-    ctx.save.stars = (ctx.save.stars || 0) + 1; ctx.save.write();
+    ctx.save.stars = (ctx.save.stars || 0) + 1; ctx.save.write(); if (ctx.ranks) ctx.ranks.mission('firefly');
     await sleep(700); if (tok !== this.token) return;
     { const t0 = performance.now(); while (ctx.Narrator.busy() && performance.now() - t0 < 4000) { await sleep(120); if (tok !== this.token) return; } } ctx.Narrator.play('ff_win', { prio: 6 }); ctx.Sfx.win(); ctx.ui.celebrate();
     this.bugs.forEach(b => { b.alive = false; b.s.visible = false; }); this.ring.visible = false;

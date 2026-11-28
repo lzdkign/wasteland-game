@@ -27,7 +27,7 @@ const indoors = {
     const ctx = this.ctx; if (this.cur || ctx.realm !== 'world') return;
     let it = this.cache.get(b.id); const idx = this.list.indexOf(b);
     if (!it) { it = buildInterior(b, 2000 + idx * 60, 0); ctx.scene.add(it.group); this.cache.set(b.id, it); }
-    for (const i of it.items) i.root.visible = !ctx.points.has(i.id);
+    for (const i of it.items) { if (i.takenAt && this.t - i.takenAt < 150) i.root.visible = false; else { if (i.takenAt) { i.takenAt = 0; i.gen = (i.gen || 1) + 1; i.id = i.baseId + '_' + i.gen; } i.root.visible = true; } }
     ctx.ui.fade(true); ctx.Sfx.creak();
     const go = () => {
       ctx.setOutdoors(false); ctx.realm = 'indoor'; ctx.realmOwner = this; this.cur = { b, it };
@@ -73,14 +73,16 @@ const indoors = {
     for (const f of it.fl) { const n = Math.sin(this.t * 13 + f.ph) * Math.sin(this.t * 3.1 + f.ph * 2); f.m.emissiveIntensity = f.blink ? (Math.sin(this.t * 4 + f.ph) > 0 ? f.base : .05) : (n > .85 ? .08 : f.base * (.85 + .15 * Math.sin(this.t * 40 + f.ph))); }
     this.lights.forEach((L, i) => { if (L.userData.flick) { const n = Math.sin(this.t * 11 + i) * Math.sin(this.t * 2.3 + i * 3); L.intensity = n > .8 ? 1.2 : 6.5; } });
     if (Math.random() < dt * .08) ctx.Sfx.tone(1800 + Math.random() * 900, .08, { g: .03, slide: .6 }); // drip
-    // collectibles
+    // collectibles (respawn after ~2.5 minutes so exploring stays exciting)
     for (const i of it.items) {
+      if (!i.root.visible && i.takenAt && this.t - i.takenAt > 150) { i.takenAt = 0; i.gen = (i.gen || 1) + 1; i.id = (i.baseId || i.id) + '_' + i.gen; i.root.visible = true; i.root.position.y = 0; i.root.scale.setScalar(1); }
       if (!i.root.visible || this.popping.some(q => q.root === i.root)) continue;
       i.glow.material.opacity = .45 + .25 * Math.sin(this.t * 3 + i.x);
       i.root.children[0].rotation.y += dt * .6;
       if (Math.hypot(p.x - i.x, p.z - i.z) < 1.15) {
         const k = KINDS[i.kind], first = !this.said[i.kind]; this.said[i.kind] = true;
-        if (ctx.points.add(i.id, k.pts, 'pts_' + i.kind + (first ? '' : '2'), { icon: k.icon, color: k.color })) this.popping.push({ root: i.root, k: 0 });
+        if (!i.baseId) i.baseId = i.id;
+        if (ctx.points.add(i.id, k.pts, 'pts_' + i.kind + (first ? '' : '2'), { icon: k.icon, color: k.color })) { i.takenAt = this.t; this.popping.push({ root: i.root, k: 0 }); }
       }
     }
     // the guard

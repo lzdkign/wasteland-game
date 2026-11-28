@@ -2,11 +2,19 @@
 import { LINES } from './data.js';
 export const Narrator = {
   el: new Audio(), id: null, listeners: new Set(), unlocked: false, queue: [], prio: 0,
-  init() {
-    const a = this.el; a.preload = 'auto'; a.setAttribute('playsinline', '');
+  _wire(a) {
+    a.preload = 'auto'; a.setAttribute('playsinline', '');
     for (const ev of ['play', 'pause', 'ended', 'error']) a.addEventListener(ev, () => this.emit(ev));
-    a.addEventListener('ended', () => { this.prio = 0; const n = this.queue.shift(); if (n) this.play(n.id, n.opt); });
+    a.addEventListener('ended', () => { if (a === this.el) this._done(); });
+    a.addEventListener('error', () => { // missing clip: keep the caption up for a spoken-length beat, then continue
+      if (a !== this.el || !this.id) return; this.missing = true; this.prio = 0;
+      const words = ((LINES[this.id] || {}).t || '').split(/\s+/).length, ms = Math.max(1600, Math.min(9000, 400 + words * 280));
+      clearTimeout(this._capT); this._capT = setTimeout(() => { if (a === this.el) this._done(); }, ms);
+    });
+    this.el = a;
   },
+  init() { this._wire(this.el); },
+  _done() { if (!this.id && !this.queue.length) { this.emit('ended'); return; } clearTimeout(this._capT); this.prio = 0; this.id = null; this.missing = false; this.emit('ended'); const n = this.queue.shift(); if (n) this.play(n.id, n.opt); },
   src(id) { return (window.__AUDIO && window.__AUDIO[id]) || `audio/${id}.mp3`; },
   unlock() { // must run inside a user gesture (iOS)
     if (this.unlocked) return; this.unlocked = true;
@@ -14,21 +22,24 @@ export const Narrator = {
     const p = a.play(); if (p) p.then(() => { a.pause(); a.currentTime = 0; a.muted = false; }).catch(() => { a.muted = false; }); else a.muted = false;
   },
   // prio: higher interrupts lower. queue:true waits for the current clip.
+  // A fresh Audio node per line so a 404/abort from the previous src can't cancel the new one.
   play(id, opt = {}) {
-    const { prio = 1, queue = false } = opt, a = this.el;
+    const { prio = 1, queue = false } = opt;
     if (!LINES[id]) console.warn('no line', id);
     if (this.busy()) {
       if (queue) { this.queue.push({ id, opt: { prio } }); return; }
       if (prio < this.prio) return;
     }
     this.queue.length = 0; this.id = id; this.prio = prio; this.last = id;
-    a.muted = false; a.src = this.src(id); a.currentTime = 0;
-    a.play().catch(err => { console.warn('audio', err && err.message); this.prio = 0; });
+    clearTimeout(this._capT); this.missing = false;
+    if (this.el) { try { this.el.pause(); } catch (e) {} this.el.removeAttribute('src'); }
+    const a = new Audio(); this._wire(a); a.muted = false; a.src = this.src(id);
+    a.play().catch(err => { if (a !== this.el) return; console.warn('audio', err && err.message); });
     this.emit('change');
   },
-  busy() { return this.id && !this.el.paused && !this.el.ended && !this.el.error; },
+  busy() { return !!this.id && ((this.missing && this._capT) || (this.el && !this.el.paused && !this.el.ended && !this.el.error)); },
   replay() { if (this.last) this.play(this.last, { prio: 9 }); },
-  stop() { this.el.pause(); this.queue.length = 0; this.prio = 0; this.id = null; this.emit('stop'); },
+  stop() { clearTimeout(this._capT); if (this.el) this.el.pause(); this.queue.length = 0; this.prio = 0; this.id = null; this.missing = false; this.emit('stop'); },
   on(fn) { this.listeners.add(fn); }, emit(ev) { for (const f of this.listeners) f(ev, this.id); },
 };
 
@@ -79,4 +90,18 @@ export const Sfx = {
   whir() { this.tone(180, .9, { g: .06, type: 'sawtooth', slide: 1.5 }); },
   creak() { this.tone(70 + Math.random() * 40, 1.6, { g: .05, type: 'sawtooth', slide: .7 }); },
   zip() { this.burst({ dur: .35, f: 2500, q: 2, g: .2 }); this.tone(300, .3, { g: .05, slide: 2 }); },
+  // radiation siren: a slow two-tone wail (start/stop)
+  siren(on) {
+    if (!this.ctx) return;
+    if (on) {
+      if (this._siren) return; const c = this.ctx, o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 620;
+      const g = c.createGain(); g.gain.value = 0; g.gain.linearRampToValueAtTime(.07, this.t() + .2);
+      const lfo = c.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 1.4; const lg = c.createGain(); lg.gain.value = 260;
+      lfo.connect(lg); lg.connect(o.frequency); o.connect(g); g.connect(this.master); o.start(); lfo.start(); this._siren = { o, lfo, g };
+    } else if (this._siren) {
+      const t = this.t(); this._siren.g.gain.setTargetAtTime(0, t, .12); this._siren.o.stop(t + .5); this._siren.lfo.stop(t + .5); this._siren = null;
+    }
+  },
+  alarm() { this.tone(880, .28, { g: .1, type: 'square', slide: .55 }); this.tone(520, .32, { g: .08, type: 'square', at: .22, slide: 1.7 }); },
+  bark() { this.tone(340, .08, { g: .15, type: 'square', slide: .72 }); this.tone(250, .11, { g: .13, type: 'square', at: .07, slide: .64 }); this.burst({ dur: .07, f: 900, q: 1.8, g: .1 }); },
 };

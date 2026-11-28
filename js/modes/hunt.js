@@ -188,7 +188,7 @@ const hunt = {
     const left = ITEMS.length - this.found.size;
     ctx.Narrator.play('hunt_found_' + it.id, { prio: 7 });
     if (left === 1) ctx.Narrator.play('hunt_one_left', { prio: 7, queue: true });
-    if (left === 0) { this.done = true; ctx.Narrator.play('hunt_win', { prio: 7, queue: true }); setTimeout(() => { ctx.Sfx.win(); ctx.ui.celebrate(); }, 1200); ctx.save.stars = (ctx.save.stars || 0) + 1; }
+    if (left === 0) { this.done = true; ctx.Narrator.play('hunt_win', { prio: 7, queue: true }); setTimeout(() => { ctx.Sfx.win(); ctx.ui.celebrate(); }, 1200); ctx.save.stars = (ctx.save.stars || 0) + 1; if (ctx.ranks) ctx.ranks.mission('hunt'); }
     this.persist(); this.refresh();
   },
   update(dt, ctx) {

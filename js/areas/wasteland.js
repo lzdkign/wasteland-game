@@ -64,9 +64,11 @@ export function build(scene, ctx) {
   const camp = new THREE.Mesh(new THREE.CircleGeometry(15, 40), M.mud()); camp.rotation.x = -Math.PI / 2; camp.position.set(CAMP.x, heightAt(CAMP.x, CAMP.z) + .02, CAMP.z); camp.receiveShadow = true; scene.add(camp);
   tent(scene, 8.5, 95, -.25, { w: 4.4, d: 5, color: 0x5e6346 });            // suit tent
   tent(scene, -12, 93, .35, { w: 4.6, d: 5.4, color: 0xe7e3d8, cross: true }); // medic tent
+  tent(scene, -20, 96, -.2, { w: 3.8, d: 4.4, color: 0xe8d5c4 }); // vet tent (puppy rescue, safe camp)
   tent(scene, 6, 104, .1, { w: 5, d: 6, color: 0x4f5638 });                 // command tent
   pictoSign(scene, 6.2, 92, 'hanger', { bg: '#f4d21b' });
   pictoSign(scene, -9, 90.3, 'cross', { bg: '#f2f0ea', ring: '#c9221b' });
+  pictoSign(scene, -18.2, 93.6, 'paw', { bg: '#ff9ad2', ring: '#161616' });
   sandbags(scene, -6, 80, .1, 7); sandbags(scene, 8, 81, -.15, 6);
   prop(scene, 'utility_box_01', -3, 103, { ry: .3, collide: .6 }); prop(scene, 'metal_jerrycan', -2, 102); prop(scene, 'propane_tank', 13, 99, { collide: .4 });
   prop(scene, 'old_military_crate', 11.5, 92.5, { ry: .4, collide: .6 }); prop(scene, 'wooden_crate_02', -15, 97, { collide: .5 }); prop(scene, 'barrel_03', 14, 88, { collide: .35 });
@@ -81,10 +83,12 @@ export function build(scene, ctx) {
     wardrobes: [{ x: 8.5, z: 92.5, r: 4.5 }, { x: -8, z: 78, r: 3.5 }, ...closets.map(c => ({ x: c.inside.x, z: c.inside.z, r: 2.6, closet: c }))],
     closets, buildings,
     medic: { x: -12, z: 90.5, r: 4 },
+    vet: { x: -20, z: 94.5, r: 3.6 },
     places: [ // map pictures
       { id: 'camp', icon: 'tent', x: 1.5, z: 86, mx: 0, mz: 110, bg: '#f4d21b' },
       { id: 'suits', icon: 'hanger', x: 6, z: 90, mx: 21, mz: 98, bg: '#f4d21b' },
       { id: 'medic', icon: 'cross', x: -9.5, z: 89, mx: -19, mz: 106, bg: '#f2f0ea', ring: '#c9221b' },
+      { id: 'vet', icon: 'paw', x: -18, z: 94, mx: -32, mz: 100, bg: '#ff9ad2', ring: '#161616' },
       { id: 'crate', icon: 'hanger', x: -6, z: 80.5, mx: -15, mz: 80, bg: '#f4d21b' },
       { id: 'deep', icon: 'moon', x: TRAIL.x - 3, z: TRAIL.z - 3, bg: '#2c3a5a', ring: '#161616' },
       ...closets.map(c => ({ id: 'closet' + c.ring.id, icon: 'hanger', x: c.front.x, z: c.front.z, bg: c.ring.color, closet: c })),

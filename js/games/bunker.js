@@ -114,7 +114,7 @@ export default {
     const ctx = this.ctx; this.state = 'win'; this.setBulb('green');
     const first = ctx.points.add('bunker_win', 25, null, { icon: 'bunker', color: '#5aa0e8' });
     if (!first) ctx.points.add('bunker_win_' + Date.now(), 10, null, { icon: 'bunker', color: '#5aa0e8' });
-    ctx.Narrator.play('bunker_win', { prio: 6 }); ctx.Sfx.win(); ctx.ui.celebrate(); ctx.save.stars = (ctx.save.stars || 0) + 1; ctx.save.write();
+    ctx.Narrator.play('bunker_win', { prio: 6 }); ctx.Sfx.win(); ctx.ui.celebrate(); ctx.save.stars = (ctx.save.stars || 0) + 1; ctx.save.write(); if (ctx.ranks) ctx.ranks.mission('bunker');
     for (let i = 0; i < 8; i++) { this.light(i % 4, 160); await sleep(180); }
     await sleep(900); if (tok !== this.token) return;
     this.ov.classList.remove('on'); this.opening = 0.001; ctx.Sfx.whir(); ctx.Sfx.thud();

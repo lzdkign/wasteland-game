@@ -33,7 +33,7 @@ addEventListener('resize', resize); addEventListener('orientationchange', () => 
 
 const controls = new Controls(camera, canvas, $('#stick'), $('#stick-knob'));
 Narrator.init(); Narrator.on((ev, id) => { if (ev === 'change') UI.caption(id); if (ev === 'ended' || ev === 'stop') UI.caption(null); });
-const save = Object.assign({ write() { try { localStorage.setItem('wasteland.v1', JSON.stringify({ stars: this.stars, suit: this.suit, hunt: this.hunt, pts: this.pts })); } catch (e) { } } }, (() => { try { return JSON.parse(localStorage.getItem('wasteland.v1')) || {}; } catch (e) { return {}; } })());
+const save = Object.assign({ write() { try { localStorage.setItem('wasteland.v1', JSON.stringify({ stars: this.stars, suit: this.suit, hunt: this.hunt, pts: this.pts, rank: this.rank, missions: this.missions, puppy: this.puppy })); } catch (e) { } } }, (() => { try { return JSON.parse(localStorage.getItem('wasteland.v1')) || {}; } catch (e) { return {}; } })());
 
 let hero, area, grass, light, gates = [], crews = [], infected = [], thumbs = {}, activeGame = null, started = false;
 const S = { zone: 'safe', saidZone: {}, warned: {}, okSaid: {}, near: {}, infected: false, exposure: 0, remind: 0, zombieSaid: -1e9, safeSaid: -1e9, depth: 0, t: 0, nearWard: false };
@@ -45,7 +45,7 @@ const ctx = {
   makeCrew: (o) => crews.push(new Crew(scene, o)),
   get started() { return started; }, get activeGame() { return activeGame; }, get area() { return area; }, get overlay() { return overlayOpen(); },
   travel: (x, z) => api.travel(x, z),
-  get camera() { return camera; }, controls, get light() { return light; }, get grass() { return grass; }, get thumbs() { return thumbs; }, S, get api() { return api; },
+  get camera() { return camera; }, controls, get light() { return light; }, get grass() { return grass; }, get thumbs() { return thumbs; }, S, get api() { return api; }, get GAMES() { return GAMES; }, get infected() { return infected; }, get crews() { return crews; },
   // realms: 'world' (open wasteland) or a mode's own place far away (building interiors, the deep dark grass)
   realm: 'world', realmOwner: null,
   setOutdoors(v) {
@@ -279,5 +279,5 @@ window.__game = {
   teleport(x, z, h = 0) { hero.place(x, z, h); controls.snapBehind(h); grass.update(0, hero.pos); },
   wear: (id) => wear(id, true), start() { $('#enter').click(); },
   startGame(id) { const g = GAMES.find(g => g.id === id); if (g.start(ctx)) activeGame = g; return g; },
-  get active() { return activeGame; }, MODES, get hunt() { return MODES.find(m => m.id === 'hunt'); }, get indoors() { return MODES.find(m => m.id === 'indoors'); }, get deep() { return MODES.find(m => m.id === 'deep'); }, ctx, get info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, dpr: renderer.getPixelRatio() }; }, dig() { activeGame && activeGame.dig && activeGame.dig(ctx); },
+  get active() { return activeGame; }, MODES, get hunt() { return MODES.find(m => m.id === 'hunt'); }, get indoors() { return MODES.find(m => m.id === 'indoors'); }, get deep() { return MODES.find(m => m.id === 'deep'); }, get danger() { return MODES.find(m => m.id === 'danger'); }, get puppy() { return MODES.find(m => m.id === 'puppy'); }, get ranks() { return MODES.find(m => m.id === 'ranks'); }, get daynight() { return MODES.find(m => m.id === 'daynight'); }, ctx, get info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, dpr: renderer.getPixelRatio() }; }, dig() { activeGame && activeGame.dig && activeGame.dig(ctx); },
 };

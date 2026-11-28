@@ -102,5 +102,33 @@ Keep iPhone perf (LOD/fog/streaming).
 - PENDING before publish: George's 18 new/changed clips (ff_*, game_firefly) need `python3 tools/tts.py` — ELEVENLABS_API_KEY
   was lost when the box restarted. Then rebuild single, commit audio, push.
 
+## v0.7 — danger system, ranks, puppy rescue, day/night (Nov 28, 2026)
+Shared systems from t25u, published with Firefly Meadow (v0.6) included. ElevenLabs key is still missing: new lines
+use captions + sound effects and fail silently if the clip isn't there. Existing George/Chris recordings are unchanged.
+
+- Danger (js/modes/danger.js): radiation storms (siren, green sky/fog, warning) and zombie chases (alarm, a warning first,
+  existing infected plus two more move faster). In both, glowing beacons, a ground arrow and a picture HUD point to nearby
+  hiding spots (camp tents, building doors, closets, and tin sheds placed so one is always a short walk away; a pop-up hut
+  is spawned if not). Generous timer (~7 s warning + 22 s). Reaching a glow hides you (+5, praise). Missing it is kid-safe:
+  fade, wake up at the medic tent, no star loss. Auto events wait 5 minutes so tests aren't surprised; tests can start one
+  with window.__game.danger.start('storm'|'chase').
+- Loot inside buildings respawns after ~2.5 minutes (new id, points again).
+- Ranks (js/modes/ranks.js): Rookie, Scout (40 pts), Ranger (120 pts + 1 mission), Hazmat Chief (250 pts + 2 missions).
+  Missions = hunt, puppy, bunker, firefly, geiger. Picture badge on the HUD under the stars and a patch on the suit.
+- Puppy rescue (js/modes/puppy.js): a lost brown puppy with a red collar in the open land west of camp (-36, 70). Barking,
+  a glowing beacon, a ground arrow, a paw HUD and a paw pin on the map. It follows the explorer to a new vet tent at camp
+  (safe area, next to the medic, pink paw sign). +25 and a star the first time.
+- Day/night (js/modes/daynight.js): ~8 min cycle. Night stays clearly visible (moonlight, ambient fill, soft vignette).
+  Big picture flashlight button (left of the joystick area) adds a cone of light in front of the explorer.
+- Narrator: a missing clip keeps the caption up for a spoken-length beat, then continues the queue (no stall).
+- Tests: tools/t25.mjs (17 checks: night, flashlight, storm hide, medic wake, chase, puppy, ranks, loot respawn, captions).
+
+### Unvoiced lines (record when the ElevenLabs key is back, then rebuild)
+v0.6 Firefly: game_firefly, ff_intro, ff_again, ff_n1–ff_n10, ff_miss, ff_hint, ff_win, ff_bye
+v0.7: storm_warn, storm_hide, storm_safe, storm_down, chase_warn, chase_hide, chase_safe, chase_down,
+      rank_scout, rank_ranger, rank_chief, pup_intro, pup_found, pup_hint, pup_carry, pup_home,
+      night_fall, day_break, flash_on, flash_off
+
 ## NEXT
-Mini-games one at a time, each published separately: Feel-Better Soup, Radio Tower Echo (Bunker Buttons v0.5, Firefly Meadow v0.6 done).
+Mini-games one at a time, each published separately: Feel-Better Soup, Radio Tower Echo (Bunker, Firefly, and v0.7 systems done).
+Record the unvoiced lines above once ELEVENLABS_API_KEY is available.

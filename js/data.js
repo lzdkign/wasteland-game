@@ -140,6 +140,27 @@ export const LINES = {
   hunt_h2_filter: { v: 'n', t: "Go through the orange gate and follow the path. The filter is in front of the leaning building on the right." },
   hunt_h1_robot: { v: 'n', t: "The little toy robot is in the red zone, the most dangerous place of all." },
   hunt_h2_robot: { v: 'n', t: "In the red zone, find the tall red and white chimney. The toy robot is standing at the bottom of it." },
+  // v0.7 danger / ranks / puppy / day-night (unvoiced until ElevenLabs key is back; captions + SFX cover the gap)
+  storm_warn: { v: 'n', t: "Listen! That's the radiation siren! The sky is turning green. Quick, run to a glowing tent or doorway and hide!" },
+  storm_hide: { v: 'n', t: "You made it! Stay in your hiding spot until the storm passes." },
+  storm_safe: { v: 'n', t: "The storm is over. The sky is clear again. You were so brave!" },
+  storm_down: { v: 'n', t: "The storm got too close. It's okay. You just felt sleepy, and you woke up at the medic tent. You're safe now." },
+  chase_warn: { v: 'n', t: "The sick people are coming this way! Don't let them catch you. Run to a glowing hiding spot!" },
+  chase_hide: { v: 'n', t: "Nice hiding! They're walking past. Stay still for a moment." },
+  chase_safe: { v: 'n', t: "They're gone. You hid just in time. Good job!" },
+  chase_down: { v: 'n', t: "They caught up! It's okay, you just felt sleepy. You woke up at the medic tent, and the medic is here to help." },
+  rank_scout: { v: 'n', t: "You earned a Scout badge! Look, it's on your suit and next to your stars." },
+  rank_ranger: { v: 'n', t: "Ranger badge! You're becoming a real wasteland explorer." },
+  rank_chief: { v: 'n', t: "Hazmat Chief! That's the highest badge. We're all so proud of you!" },
+  pup_intro: { v: 'n', t: "Oh no! A little puppy is lost out in the wasteland. Follow the barking, or look for the paw print on the map. Then bring the puppy to the vet tent at camp, next to the red cross." },
+  pup_found: { v: 'n', t: "You found the puppy! It will follow you. Take it to the vet tent at camp, the one with the paw print. Follow the arrow!" },
+  pup_hint: { v: 'n', t: "The puppy is still waiting. Follow the barking, or tap the paw on the map." },
+  pup_carry: { v: 'n', t: "The puppy is following you. Take it to the vet tent at camp. Look for the glowing paw!" },
+  pup_home: { v: 'n', t: "The puppy is safe at the vet tent! The vet will take good care of it. What a good rescuer you are!" },
+  night_fall: { v: 'n', t: "The sun is going down. Don't worry, the moon is bright, and you can still see everything. Tap the flashlight if you want a little extra light." },
+  day_break: { v: 'n', t: "Good morning! The sun is coming up." },
+  flash_on: { v: 'n', t: "Flashlight on!" },
+  flash_off: { v: 'n', t: "Flashlight off." },
 };
 // Short captions for the scavenger hunt hint chip (shown next to the item picture while a hint plays).
 export const HUNT_TIPS = {
