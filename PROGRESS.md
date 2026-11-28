@@ -123,12 +123,9 @@ use captions + sound effects and fail silently if the clip isn't there. Existing
 - Narrator: a missing clip keeps the caption up for a spoken-length beat, then continues the queue (no stall).
 - Tests: tools/t25.mjs (17 checks: night, flashlight, storm hide, medic wake, chase, puppy, ranks, loot respawn, captions).
 
-### Unvoiced lines (record when the ElevenLabs key is back, then rebuild)
-v0.6 Firefly: game_firefly, ff_intro, ff_again, ff_n1–ff_n10, ff_miss, ff_hint, ff_win, ff_bye
-v0.7: storm_warn, storm_hide, storm_safe, storm_down, chase_warn, chase_hide, chase_safe, chase_down,
-      rank_scout, rank_ranger, rank_chief, pup_intro, pup_found, pup_hint, pup_carry, pup_home,
-      night_fall, day_break, flash_on, flash_off
+### Voice (recorded Nov 28, 2026)
+All Firefly v0.6 and v0.7 lines are now recorded with George (ElevenLabs). Captions still show; clips no longer 404.
 
 ## NEXT
 Mini-games one at a time, each published separately: Feel-Better Soup, Radio Tower Echo (Bunker, Firefly, and v0.7 systems done).
-Record the unvoiced lines above once ELEVENLABS_API_KEY is available.
+
