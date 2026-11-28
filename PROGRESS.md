@@ -252,8 +252,41 @@ Two misses from Batch A, then the queued bunker / Geiger / words work.
 - Screenshots: `/workspace/wasteland-game-shots/v11-bunker-inside.png`, `v11-bunker-eat.png`,
   `v11-geiger-reactor.png`, `v11-word-camp.png`.
 
+## v0.12 — Batch C: spelling/math conversion (Nov 28, 2026)
+Convert Geiger Hunt, Firefly Meadow, Feel-Better Soup, and Radio Tower Echo to audio-first
+counting, adding, and spelling for a ~6-year-old who can't read yet. Bunker Buttons stays
+Simon/memory (t36u). Wrong taps never end a game; idle hints still help; first-win missions and
+stars stay intact.
+
+- Geiger Hunt (counting): still listen to the clicks and dig up 3 buried crates. When a crate
+  pops, stars appear on a big count panel (2–5 of them). George asks how many, and you tap a
+  number (digit plus dots). A wrong number is forgiven. After 12 quiet seconds the right number
+  lights up. First win: 5 points per crate + 15 bonus (30), a star, and the Geiger mission.
+  Tests: `tools/geiger.mjs`.
+- Firefly Meadow (count and add, tap a number): still catch glowing fireflies with a tap or the
+  net. After a short burst George asks you to tap a number: first "how many did you just catch?"
+  (2), then "you had 2, and you caught 2 more" (4), then "you had 4, and you caught 1 more" (5).
+  Pictures of the fireflies sit next to a plus sign so you can count them if you need to. The
+  jar fills to 5, then the lid opens and they fly free. First win: 2 per fly + 5 per question +
+  20 bonus (45), a star, and the Firefly mission. Tests: `tools/firefly.mjs`.
+- Feel-Better Soup (spell 3-letter words): the medic shows a picture and says a short word (pot,
+  cup, can, pan, lid, ham, pea, or bun), letter by letter. You spell it with letter cards; slots
+  fill as you go. A wrong letter is forgiven and doesn't erase what you already spelled. After 5
+  words, stir the pot as before. First win: 5 per word + 20 bonus (45) and the Soup mission.
+  Tests: `tools/soup.mjs`.
+- Radio Tower Echo (hear the word, tap its first letter): still tune the knob until the sound is
+  clear. Then George says the word (cow, owl, dog, or frog) and you tap the letter it starts
+  with (C, O, D, F, plus two extra letters). A little animal picture appears as a hint. First
+  win: 5 per word + 25 bonus (50) and the Radio mission. Tests: `tools/radio.mjs`.
+- HUD: the handheld Geiger tool hides during these overlays so it can't cover a letter card.
+  Letter and number buttons sit in one row on a short landscape phone, above the caption.
+- Voice: new and changed lines recorded with George and Chris (ElevenLabs), including count and
+  add questions, soup word prompts, and radio first-letter lines. Letter clips `letter_a`–`z`
+  were already on hand from word signs.
+- Screenshots: `/workspace/wasteland-game-shots/v12-geiger-count.png`, `v12-firefly-count.png`,
+  `v12-firefly-add.png`, `v12-soup-spell.png`, `v12-radio-letter.png`.
+
 ## NEXT
-Queued for a later increment:
-- Spelling/math conversion of other mini-games (not started in this publish). Bunker Buttons stays
-  Simon/memory.
+Spelling/math conversion is shipped. Bunker Buttons stays Simon/memory. Nothing else is queued
+from this batch.
 

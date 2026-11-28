@@ -59,7 +59,7 @@ const ctx = {
   place(x, z, heading) { hero.place(x, z, heading); controls.snapBehind(heading); grass.update(0, hero.pos); controls.update(1, hero); updateSun(); },
 };
 let realmHidden = null;
-const overlayOpen = () => UI.wardrobeOpen() || $('#mapov').classList.contains('on') || MODES.some(m => m.isOpen && m.isOpen()) || !!(document.querySelector('#bunkereat.on, #wordov.on'));
+const overlayOpen = () => UI.wardrobeOpen() || $('#mapov').classList.contains('on') || MODES.some(m => m.isOpen && m.isOpen()) || !!(document.querySelector('#bunkereat.on, #wordov.on, #gcountov.on, #ffnum.on'));
 
 async function build() {
   await step('Loading', 0);

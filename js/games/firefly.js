@@ -1,6 +1,6 @@
 // FIREFLY MEADOW (working): the sun goes down over a quiet meadow with rusty radiation signs, a glass jar on a rock,
 // and glowing fireflies come out. Kids who can't read just tap a glowing light (big forgiving hit area) or walk up
-// and press the net button. George counts each catch out loud; the jar picture fills dot by dot. Ten fireflies
+// and press the net button. George counts each catch; after a short burst, they count or add and tap a number. Five fireflies
 // fill the jar -> celebration, stars, and the fireflies are let go (kid-safe ending). Never a fail state.
 import * as THREE from 'three';
 import { beacon } from './marker.js';
@@ -9,7 +9,12 @@ import { M } from '../materials.js';
 import { picto } from '../icons.js';
 
 const pos = { x: -80, z: 80 };
-const GOAL = 10, LIVE = 9, HINT_T = 11;
+const GOAL = 5, LIVE = 9, HINT_T = 11;
+const ASK = [
+  { need: 2, kind: 'count', answer: 2, line: 'ff_ask_count' },
+  { need: 2, kind: 'add', left: 2, right: 2, answer: 4, line: 'ff_ask_2plus2' },
+  { need: 1, kind: 'add', left: 4, right: 1, answer: 5, line: 'ff_ask_4plus1' },
+];
 const JAR = { x: -83.2, z: 77.4 };
 const DUSK = new THREE.Color(.36, .24, .17);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -43,7 +48,7 @@ function netMesh() { // butterfly net: wooden handle, steel hoop, white mesh bag
   return g;
 }
 function jarSVG() {
-  const dots = [[30, 70], [46, 76], [62, 70], [36, 56], [54, 58], [44, 44], [30, 40], [60, 42], [38, 28], [54, 28]];
+  const dots = [[38, 76], [54, 76], [30, 54], [62, 54], [46, 32]];
   return `<svg viewBox="0 0 92 112" class="ff-jar"><rect x="20" y="3" width="52" height="13" rx="4" fill="#9a958a" stroke="#4d4a43" stroke-width="3"/>
   <path d="M18 18 h56 q8 0 8 10 v66 q0 13 -13 13 h-46 q-13 0 -13 -13 v-66 q0 -10 8 -10z" fill="rgba(200,230,230,.18)" stroke="rgba(235,250,250,.85)" stroke-width="4"/>
   <path d="M22 30 q-3 30 0 62" stroke="rgba(255,255,255,.5)" stroke-width="4" fill="none" stroke-linecap="round"/>
@@ -86,11 +91,16 @@ export default {
     this.ring = new THREE.Sprite(new THREE.SpriteMaterial({ map: ringTex(), transparent: true, depthWrite: false, opacity: .9 })); this.ring.visible = false; scene.add(this.ring);
     // HUD: the jar picture fills dot by dot (no reading needed)
     const ov = this.ov = document.createElement('div'); ov.id = 'ffov'; ov.innerHTML = `<div class="ff-box">${jarSVG()}<b class="ff-n">0</b></div>`; document.body.appendChild(ov);
+    const num = this.numov = document.createElement('div'); num.id = 'ffnum';
+    num.innerHTML = `<div class="ff-q"><div class="ff-pics"></div><div class="ff-nums">${[1, 2, 3, 4, 5, 6].map(n => `<button class="nb" data-n="${n}" aria-label="${n}"><b>${n}</b><i>${'•'.repeat(n)}</i></button>`).join('')}</div></div>`;
+    document.body.appendChild(num);
+    num.addEventListener('pointerdown', e => e.stopPropagation());
+    num.querySelectorAll('.nb').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); this.answer(+b.dataset.n); }));
     this.dots = [...ov.querySelectorAll('.d')]; this.nEl = ov.querySelector('.ff-n');
   },
   start(ctx) {
-    this.active = true; this.count = 0; this.idle = 0; this.misses = 0; this.state = 'intro'; this.token = (this.token || 0) + 1; this.hinted = null; this.swing = 0;
-    this.marker.visible = false; this.ov.classList.add('on'); this.dots.forEach(d => d.classList.remove('on')); this.nEl.textContent = '0'; this.jarBugs.forEach(s => s.visible = false); this.lid.position.y = .36; this.lid.rotation.z = 0;
+    this.active = true; this.count = 0; this.burst = 0; this.q = 0; this.want = 0; this.idle = 0; this.misses = 0; this.state = 'intro'; this.token = (this.token || 0) + 1; this.hinted = null; this.swing = 0;
+    this.marker.visible = false; this.ov.classList.add('on'); this.numov.classList.remove('on'); this.numov.querySelectorAll('.nb').forEach(b => b.classList.remove('hint', 'nope', 'lit')); this.dots.forEach(d => d.classList.remove('on')); this.nEl.textContent = '0'; this.jarBugs.forEach(s => s.visible = false); this.lid.position.y = .36; this.lid.rotation.z = 0;
     ctx.ui.clearAction(); ctx.ui.setExit(() => this.stop(ctx, true));
     ctx.ui.setAction({ icon: 'net', color: '#f6e45a', onTap: () => this.netSwing() });
     ctx.controls.onTap = (x, y) => this.tap(x, y);
@@ -142,9 +152,46 @@ export default {
     this.jarBugs[n - 1].visible = true;
     ctx.Sfx.tone(523 * Math.pow(2, (n - 1) / 7 * 1.0), .35, { g: .16, type: 'triangle' }); ctx.Sfx.tone(1568, .25, { g: .05, at: .08 });
     ctx.points.add('firefly_' + n, 2, null, { icon: 'firefly', color: '#f6e45a' });
-    ctx.Narrator.play('ff_n' + n, { prio: 5 });
-    if (n >= GOAL) return this.win(this.token);
+    this.burst++; ctx.Narrator.play('ff_n' + this.burst, { prio: 5 });
+    const need = ASK[this.q].need;
+    if (this.burst >= need) {
+      this.state = 'wait';
+      const tok = this.token;
+      setTimeout(() => { if (this.active && tok === this.token) this.askQ(); }, 900);
+    }
     setTimeout(() => { if (this.active && this.state === 'play' && !b.alive) this.spawn(b, Math.random() < .6); }, 1400 + Math.random() * 900);
+  },
+  askQ() {
+    const q = ASK[this.q]; this.state = 'ask'; this.want = q.answer; this.idle = performance.now();
+    const pics = this.numov.querySelector('.ff-pics'); pics.innerHTML = '';
+    const bug = () => { const s = document.createElement('b'); s.className = 'ff-pic'; pics.appendChild(s); };
+    if (q.kind === 'add') {
+      for (let i = 0; i < q.left; i++) bug();
+      const plus = document.createElement('em'); plus.textContent = '+'; pics.appendChild(plus);
+      for (let i = 0; i < q.right; i++) bug();
+    } else {
+      for (let i = 0; i < q.answer; i++) bug();
+    }
+    this.numov.classList.add('on'); this.numov.querySelectorAll('.nb').forEach(b => b.classList.remove('hint', 'nope', 'lit'));
+    this.ctx.Narrator.play(q.line, { prio: 5 });
+  },
+  answer(n) {
+    if (!this.active || this.state !== 'ask') return;
+    const ctx = this.ctx, el = this.numov.querySelector(`.nb[data-n="${n}"]`);
+    this.idle = performance.now(); ctx.Sfx.click();
+    if (el) { el.classList.add('lit'); setTimeout(() => el.classList.remove('lit'), 280); }
+    if (n !== this.want) {
+      this.misses++; ctx.Sfx.tone(180, .3, { g: .12, type: 'sine', slide: .7 });
+      if (el) { el.classList.add('nope'); setTimeout(() => el.classList.remove('nope'), 500); }
+      ctx.Narrator.play('ff_oops', { prio: 5 });
+      return;
+    }
+    this.state = 'done'; ctx.Sfx.chime(); ctx.Narrator.play('ff_good', { prio: 5 });
+    ctx.points.add('firefly_q' + (this.q + 1), 5, null, { icon: 'firefly', color: '#f6e45a' });
+    this.q++; this.burst = 0; this.numov.classList.remove('on');
+    if (this.q >= ASK.length) return this.win(this.token);
+    const tok = this.token;
+    setTimeout(() => { if (this.active && tok === this.token) { this.state = 'play'; this.idle = performance.now(); } }, 900);
   },
   callOne() { // hint: the nearest firefly floats right in front of the explorer and gets a ring
     const live = this.bugs.filter(b => b.alive); if (!live.length) return; const h = this.ctx.hero.pos, f = this.fwd();
@@ -152,7 +199,7 @@ export default {
     const b = live[0]; b.hint = true; b.t.set(tx, heightAt(tx, tz) + 1.25, tz); b.retarget = 9; b.speed = 2.2; this.hinted = b; this.ring.visible = true;
   },
   async win(tok) {
-    const ctx = this.ctx; this.state = 'win'; ctx.ui.clearAction();
+    const ctx = this.ctx; this.state = 'win'; this.numov.classList.remove('on'); ctx.ui.clearAction();
     const first = ctx.points.add('firefly_win', 20, null, { icon: 'firefly', color: '#f6e45a' });
     if (!first) ctx.points.add('firefly_win_' + Date.now(), 5, null, { icon: 'firefly', color: '#f6e45a' });
     ctx.save.stars = (ctx.save.stars || 0) + 1; ctx.save.write(); if (ctx.ranks) ctx.ranks.mission('firefly');
@@ -167,7 +214,7 @@ export default {
   },
   stop(ctx, early) {
     if (!this.active) return; this.active = false; this.token++; this.state = 'off';
-    this.ov.classList.remove('on'); this.marker.visible = true; ctx.ui.setExit(null); ctx.ui.clearAction(); ctx.controls.onTap = null;
+    this.ov.classList.remove('on'); this.numov.classList.remove('on'); this.marker.visible = true; ctx.ui.setExit(null); ctx.ui.clearAction(); ctx.controls.onTap = null;
     this.bugs.forEach(b => { b.alive = false; b.s.visible = false; }); this.ring.visible = false; this.hinted = null;
     if (this.handNet) { this.handNet.parent && this.handNet.parent.remove(this.handNet); this.handNet = null; } this.restNet.visible = true;
     if (early) ctx.Narrator.play('ff_bye', { prio: 6 });
@@ -210,5 +257,6 @@ export default {
     }
     if (this.hinted) { this.ring.position.copy(this.hinted.s.position); this.ring.scale.setScalar(.9 + .25 * Math.sin(t * 6)); this.ring.material.opacity = .6 + .3 * Math.sin(t * 6); }
     if (this.state === 'play') { const now = performance.now(); if (!this.idle) this.idle = now; if (now - this.idle > HINT_T * 1000 && !ctx.Narrator.busy()) { this.idle = now; ctx.Narrator.play('ff_hint', { prio: 4 }); this.callOne(); } }
+    if (this.state === 'ask') { const now = performance.now(); if (!this.idle) this.idle = now; if (now - this.idle > 12000 && !ctx.Narrator.busy()) { this.idle = now; ctx.Narrator.play(ASK[this.q].line, { prio: 4 }); const btn = this.numov.querySelector(`.nb[data-n="${this.want}"]`); if (btn) { btn.classList.add('hint'); setTimeout(() => btn.classList.remove('hint'), 2500); } } }
   },
 };

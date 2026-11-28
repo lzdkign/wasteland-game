@@ -1,5 +1,5 @@
 // RADIO TOWER ECHO: at the old lattice tower, kids tune a vintage radio (higher/lower) until an
-// animal sound comes through clearly, then tap the matching picture (cow, owl, dog, frog — concept 754b).
+// word comes through clearly, then tap the first letter of the word you hear (cow, owl, dog, frog — concept 754b).
 // No reading needed. Wrong guesses and off-tune turns are forgiven. First win counts as a rank mission.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
@@ -11,11 +11,12 @@ import { iconURL } from '../icons.js';
 
 const pos = { x: 36, z: -30 };
 const ANIMALS = [
-  { id: 'cow', col: '#e8c35a' },
-  { id: 'owl', col: '#f0d878' },
-  { id: 'dog', col: '#f4d21b' },
-  { id: 'frog', col: '#b8e05a' },
+  { id: 'cow', letter: 'C', col: '#e8c35a' },
+  { id: 'owl', letter: 'O', col: '#f0d878' },
+  { id: 'dog', letter: 'D', col: '#f4d21b' },
+  { id: 'frog', letter: 'F', col: '#b8e05a' },
 ];
+const LETTERS = ['C', 'O', 'D', 'F', 'P', 'S'];
 const STEPS = 5, ROUNDS = 5, sleep = ms => new Promise(r => setTimeout(r, ms));
 
 function rustURL() {
@@ -42,7 +43,7 @@ export default {
     world.addCircle(x, z, 1.8);
     prop(scene, 'wooden_crate_02', pos.x + 1.5, pos.z - .5, { collide: .5 });
     prop(scene, 'vintage_radio_transceiver', pos.x + 1.5, pos.z - .5, { y: .6, ry: 2.5 });
-    // picture overlay: rusty radio face, tune arrows, 2x2 animal pictures
+    // picture overlay: rusty radio face, tune arrows, first-letter cards
     const ov = this.ov = document.createElement('div'); ov.id = 'radioov';
     ov.innerHTML = `<div class="rd-panel">
       <div class="rd-pips">${'<i></i>'.repeat(ROUNDS)}</div>
@@ -56,22 +57,23 @@ export default {
         <button class="rd-dir rd-up" aria-label="Higher"><img src="${iconURL('tuneup', { col: '#161616', bg: '#f4d21b', size: 160 })}" alt=""></button>
       </div>
       <div class="rd-dots">${'<i></i>'.repeat(STEPS)}</div>
-      <div class="rd-grid">${ANIMALS.map(a => `<button class="an-btn" data-id="${a.id}" aria-label="${a.id}" style="--c:${a.col}"><img src="${iconURL(a.id, { col: a.col, size: 160 })}" alt=""></button>`).join('')}</div>
+      <div class="rd-pic"><img alt=""></div>
+      <div class="rd-grid">${LETTERS.map(L => `<button class="let-btn" data-letter="${L}" aria-label="${L}">${L}</button>`).join('')}</div>
     </div>`;
     document.body.appendChild(ov);
     ov.querySelector('.rd-panel').style.backgroundImage = `url(${rustURL()})`;
     this.knob = ov.querySelector('.rd-knob');
     this.dots = [...ov.querySelectorAll('.rd-dots i')];
     this.pips = [...ov.querySelectorAll('.rd-pips i')];
-    this.btns = [...ov.querySelectorAll('.an-btn')];
+    this.btns = [...ov.querySelectorAll('.let-btn')]; this.picImg = ov.querySelector('.rd-pic img');
     ov.querySelector('.rd-down').addEventListener('pointerdown', e => { e.preventDefault(); this.tune(-1); });
     ov.querySelector('.rd-up').addEventListener('pointerdown', e => { e.preventDefault(); this.tune(1); });
     ov.querySelector('.rd-listen').addEventListener('pointerdown', e => { e.preventDefault(); this.listen(); });
-    this.btns.forEach((el, i) => el.addEventListener('pointerdown', e => { e.preventDefault(); this.guess(i); }));
+    this.btns.forEach(el => el.addEventListener('pointerdown', e => { e.preventDefault(); this.guess(el.dataset.letter); }));
   },
   start(ctx) {
-    this.active = true; this.round = 0; this.used = []; this.state = 'intro'; this.misses = 0; this.idle = 0; this.token = (this.token || 0) + 1; this.want = -1; this.station = 0; this.target = 0; this.locked = false; this.won = false;
-    this.marker.visible = false; this.ov.classList.add('on', 'tune'); this.ov.classList.remove('locked', 'win');
+    this.active = true; this.round = 0; this.used = []; this.state = 'intro'; this.misses = 0; this.idle = 0; this.token = (this.token || 0) + 1; this.want = -1; this.wantLetter = ''; this.station = 0; this.target = 0; this.locked = false; this.won = false;
+    this.marker.visible = false; this.ov.classList.add('on', 'tune'); this.ov.classList.remove('locked', 'win'); this.picImg.removeAttribute('src'); this.ov.querySelector('.rd-pic').classList.remove('on');
     this.pips.forEach(p => p.classList.remove('on')); this.btns.forEach(b => b.classList.remove('lit', 'nope', 'hint'));
     ctx.ui.clearAction(); ctx.ui.setExit(() => this.stop(ctx, true));
     this.plays = (this.plays || 0) + 1;
@@ -83,7 +85,7 @@ export default {
   async flow(tok) { await this.waitVoice(tok); if (tok !== this.token) return; this.next(tok); },
   next(tok) {
     let k; do { k = Math.floor(Math.random() * ANIMALS.length); } while (this.used.length && this.used[this.used.length - 1] === k && ANIMALS.length > 1);
-    this.used.push(k); this.want = k; this.locked = false;
+    this.used.push(k); this.want = k; this.wantLetter = ANIMALS[k].letter; this.locked = false;
     this.target = Math.floor(Math.random() * STEPS);
     let st; do { st = Math.floor(Math.random() * STEPS); } while (st === this.target);
     this.station = st;
@@ -108,7 +110,7 @@ export default {
   listen() { if (!this.active || this.state === 'intro' || this.state === 'win' || this.state === 'off') return; this.idle = 0; this.ctx.Sfx.click(); this.hear(); },
   askTune(tok) {
     this.state = 'tune'; this.idle = 0; this.beat = 0; this.hinted = false; this.paint();
-    this.btns.forEach(b => b.classList.remove('lit', 'nope', 'hint'));
+    this.btns.forEach(b => b.classList.remove('lit', 'nope', 'hint')); this.ov.querySelector('.rd-pic').classList.remove('on');
     this.ctx.Narrator.play('radio_tune', { prio: 5 });
     this.hear();
   },
@@ -122,29 +124,36 @@ export default {
   },
   async lock(tok) {
     this.locked = true; this.state = 'guess'; this.idle = 0; this.paint();
+    const a = ANIMALS[this.want];
+    this.picImg.src = iconURL(a.id, { col: a.col, size: 200 }); this.ov.querySelector('.rd-pic').classList.add('on');
     this.ctx.Sfx.chime(); this.ctx.Sfx.static(false); this.hear();
-    this.ctx.Narrator.play(this.round === 0 && this.misses === 0 ? 'radio_clear' : 'radio_which', { prio: 5 });
+    const first = this.round === 0 && this.misses === 0;
+    this.ctx.Narrator.play(first ? 'radio_clear' : 'radio_which', { prio: 5 });
+    await this.waitVoice(tok, 6000); if (tok !== this.token) return;
+    this.ctx.Narrator.play('radio_w_' + a.id, { prio: 5 });
   },
-  guess(i) {
+  guess(L) {
     if (!this.active) return;
     this.idle = 0; const tok = this.token; this.ctx.Sfx.click();
-    const el = this.btns[i]; el.classList.add('lit'); setTimeout(() => el.classList.remove('lit'), 280);
+    const el = this.ov.querySelector(`.let-btn[data-letter="${L}"]`);
+    if (el) { el.classList.add('lit'); setTimeout(() => el.classList.remove('lit'), 280); }
     if (!this.locked) {
       this.ctx.Narrator.play('radio_tune', { prio: 5 });
       if (this.station !== this.target) { const dir = this.target > this.station ? 1 : -1; this.ov.querySelector(dir > 0 ? '.rd-up' : '.rd-down').classList.add('hint'); setTimeout(() => this.ov.querySelectorAll('.rd-dir').forEach(b => b.classList.remove('hint')), 1800); }
       return;
     }
     if (this.state !== 'guess') return;
-    if (i !== this.want) {
+    if (L !== this.wantLetter) {
       this.state = 'oops'; this.misses++; this.ctx.Sfx.tone(180, .3, { g: .12, type: 'sine', slide: .7 });
-      el.classList.add('nope'); setTimeout(() => el.classList.remove('nope'), 500);
+      if (el) { el.classList.add('nope'); setTimeout(() => el.classList.remove('nope'), 500); }
       this.ctx.Narrator.play('radio_oops', { prio: 5 }); this.hear();
-      (async () => { await this.waitVoice(tok, 6000); if (tok === this.token) { this.state = 'guess'; this.idle = 0; } })();
+      (async () => { await this.waitVoice(tok, 6000); if (tok === this.token) { this.state = 'guess'; this.idle = 0; this.ctx.Narrator.play('radio_w_' + ANIMALS[this.want].id, { prio: 4 }); } })();
       return;
     }
     this.state = 'done'; this.ctx.Sfx.chime();
     this.pips[this.round].classList.add('on');
-    this.ctx.points.add('radio_r' + (this.round + 1), 5, null, { icon: ANIMALS[i].id, color: ANIMALS[i].col });
+    const a = ANIMALS[this.want];
+    this.ctx.points.add('radio_r' + (this.round + 1), 5, null, { icon: a.id, color: a.col });
     this.round++;
     if (this.round >= ROUNDS) return this.win(tok);
     this.ctx.Narrator.play(['radio_good1', 'radio_good2', 'radio_good3', 'radio_good2'][Math.min(3, this.round - 1)], { prio: 5 });
@@ -186,7 +195,7 @@ export default {
         const btn = this.ov.querySelector(dir > 0 ? '.rd-up' : '.rd-down');
         btn.classList.add('hint'); setTimeout(() => btn.classList.remove('hint'), 2500);
       }
-      if (this.state === 'guess') { this.btns[this.want].classList.add('hint'); setTimeout(() => this.btns[this.want] && this.btns[this.want].classList.remove('hint'), 2500); this.hear(); }
+      if (this.state === 'guess') { const btn = this.ov.querySelector(`.let-btn[data-letter="${this.wantLetter}"]`); if (btn) { btn.classList.add('hint'); setTimeout(() => btn.classList.remove('hint'), 2500); } this.hear(); this.ctx.Narrator.play('radio_w_' + ANIMALS[this.want].id, { prio: 4 }); }
     }
   },
 };

@@ -235,10 +235,10 @@ body:has(#bunkerov.on) #caption { z-index: 13; }
   #hidehud, #puphud { width: 70px; height: 70px; }
   #hidehud .pic, #puphud .pic { width: 56px; height: 56px; }
 }
-body:has(#bunkerov.on) #flashbtn, body:has(#bunkerov.on) #hidehud, body:has(#bunkerov.on) #puphud { display: none; }
+body:has(#bunkerov.on) #flashbtn, body:has(#bunkerov.on) #hidehud, body:has(#bunkerov.on) #puphud, #gtoolbtn, #gtooldial { display: none !important; }
 
 /* v0.8: Feel-Better Soup — picture matching at the medic tent */
-#soupov { position: fixed; inset: 0; z-index: 11; display: none; align-items: center; justify-content: center; padding: calc(88px + var(--safe-t)) 10px calc(8px + var(--safe-b)); box-sizing: border-box; background: radial-gradient(ellipse at 50% 45%, rgba(70,44,18,.5), rgba(10,8,5,.93)); touch-action: none; }
+#soupov { position: fixed; inset: 0; z-index: 11; display: none; align-items: center; justify-content: center; padding: calc(72px + var(--safe-t)) 10px calc(72px + var(--safe-b)); box-sizing: border-box; background: radial-gradient(ellipse at 50% 45%, rgba(70,44,18,.5), rgba(10,8,5,.93)); touch-action: none; }
 #soupov.on { display: flex; }
 #soupov .sp-panel { position: relative; width: min(88vw, calc(100vh - 104px - var(--safe-t) - var(--safe-b)), 620px); padding: 1.6vh 2.4vh 2.2vh; border-radius: 22px; background-size: cover; background-position: center; box-shadow: inset 0 0 0 5px #3a2a18, inset 0 0 50px rgba(0,0,0,.45), 0 18px 40px rgba(0,0,0,.7); border: 3px solid #c9a36a; }
 #soupov .sp-top { display: flex; align-items: center; justify-content: space-between; gap: 2vh; margin-bottom: 1.4vh; }
@@ -250,7 +250,7 @@ body:has(#bunkerov.on) #flashbtn, body:has(#bunkerov.on) #hidehud, body:has(#bun
 #soupov .sp-pips i { width: 3.2vh; height: 3.2vh; min-width: 16px; min-height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #4a3a2a, #1d1810); box-shadow: inset 0 0 0 2px #111, 0 0 0 2px #c9a36a; transition: .3s; }
 #soupov .sp-pips i.on { background: radial-gradient(circle at 35% 35%, #fff6c0, #f4d21b 55%, #b8860b); box-shadow: inset 0 0 0 2px #111, 0 0 0 2px #c9a36a, 0 0 14px #ffe27a; }
 #soupov .sp-pot { display: none; }
-#soupov .sp-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.6vh; padding: 1.4vh; border-radius: 16px; background: rgba(30,20,10,.5); box-shadow: inset 0 3px 10px rgba(0,0,0,.7); }
+#soupov .sp-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1vh; padding: 1vh; border-radius: 16px; background: rgba(30,20,10,.5); box-shadow: inset 0 3px 10px rgba(0,0,0,.7); }
 #soupov .sp-btn { aspect-ratio: 1; border-radius: 18px; padding: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at 40% 30%, #fff8e8, #f0e0c0 55%, #c9a36a); box-shadow: inset 0 -8px 0 rgba(0,0,0,.2), inset 0 3px 3px rgba(255,255,255,.5), 0 0 0 4px #3a2a18, 0 0 0 6px #c9a36a, 0 8px 12px rgba(0,0,0,.5); touch-action: none; }
 #soupov .sp-btn img { width: 72%; height: auto; pointer-events: none; filter: drop-shadow(0 2px 2px rgba(0,0,0,.3)); }
 #soupov .sp-btn.lit { transform: translateY(3px); box-shadow: inset 0 -4px 0 rgba(0,0,0,.2), inset 0 3px 3px rgba(255,255,255,.6), 0 0 0 4px #3a2a18, 0 0 0 6px #c9a36a, 0 0 28px 6px var(--c); }
@@ -259,18 +259,18 @@ body:has(#bunkerov.on) #flashbtn, body:has(#bunkerov.on) #hidehud, body:has(#bun
 @keyframes sphint { 50% { transform: scale(1.08); } }
 #soupov .sp-stir { display: none; width: min(42vw, 28vh, 220px); aspect-ratio: 1; margin: 2vh auto 0; border-radius: 50%; padding: 0; align-items: center; justify-content: center; background: radial-gradient(circle at 35% 30%, #fff6a8, #f4d21b 55%, #c9a00a); box-shadow: inset 0 -10px 0 rgba(0,0,0,.2), 0 0 0 6px #3a2a18, 0 0 0 10px #f4d21b, 0 0 30px #ffe27a; animation: sphint 1.2s ease-in-out infinite; touch-action: none; }
 #soupov .sp-stir img { width: 62%; pointer-events: none; }
-#soupov.stir .sp-grid { display: none; }
+#soupov.stir .sp-grid, #soupov.stir .sp-slots { display: none; }
 #soupov.stir .sp-stir { display: flex; }
 #soupov.stir .sp-stir.go { animation: none; transform: rotate(40deg) scale(.94); }
 #soupov.drop .sp-need { animation: ffbump .35s; }
 #soupov.boil .sp-need { box-shadow: inset 0 0 0 4px #2a1a10, 0 0 0 3px #ffe27a, 0 0 22px #ffe27a; }
-@media (orientation: portrait) { #soupov .sp-panel { width: 92vw; } #soupov .sp-need { width: 18vh; height: 18vh; } }
+@media (orientation: portrait) { #soupov .sp-panel { width: 92vw; } #soupov .sp-need { width: 18vh; height: 18vh; } #soupov .sp-grid, #radioov .rd-grid { grid-template-columns: repeat(3, 1fr); } #soupov .let-btn, #radioov .let-btn { aspect-ratio: 1; min-height: 56px; font-size: 5vh; } }
 @media (max-height: 420px) { #soupov .sp-need { width: 11vh; height: 11vh; min-width: 58px; min-height: 58px; } #soupov .sp-btn { border-radius: 14px; } }
 body:has(#soupov.on) #caption { z-index: 13; }
-body:has(#soupov.on) #flashbtn, body:has(#soupov.on) #hidehud, body:has(#soupov.on) #puphud { display: none; }
+body:has(#soupov.on) #flashbtn, body:has(#soupov.on) #hidehud, body:has(#soupov.on) #puphud, #gtoolbtn, #gtooldial { display: none !important; }
 
 /* v0.9: Radio Tower Echo — tune the knob, then tap the animal you hear */
-#radioov { position: fixed; inset: 0; z-index: 11; display: none; align-items: center; justify-content: center; padding: calc(88px + var(--safe-t)) 10px calc(8px + var(--safe-b)); box-sizing: border-box; background: radial-gradient(ellipse at 50% 45%, rgba(80,50,20,.5), rgba(10,8,6,.93)); touch-action: none; }
+#radioov { position: fixed; inset: 0; z-index: 11; display: none; align-items: center; justify-content: center; padding: calc(64px + var(--safe-t)) 10px calc(96px + var(--safe-b)); box-sizing: border-box; background: radial-gradient(ellipse at 50% 45%, rgba(80,50,20,.5), rgba(10,8,6,.93)); touch-action: none; }
 #radioov.on { display: flex; }
 #radioov .rd-panel { position: relative; width: min(80vw, calc(100vh - 124px - var(--safe-t) - var(--safe-b)), 560px); max-height: calc(100% - 4px); padding: 1.2vh 2vh 1.6vh; box-sizing: border-box; border-radius: 22px; background-size: cover; background-position: center; box-shadow: inset 0 0 0 5px #2a2420, inset 0 0 50px rgba(0,0,0,.5), 0 18px 40px rgba(0,0,0,.7); border: 3px solid #c9a36a; }
 #radioov .rd-pips { display: flex; gap: 1vh; justify-content: flex-start; margin: 0 0 1vh 1vh; }
@@ -305,8 +305,8 @@ body:has(#soupov.on) #flashbtn, body:has(#soupov.on) #hidehud, body:has(#soupov.
 #radioov.win .rd-radio { box-shadow: inset 0 2px 6px #000, 0 0 0 3px #f4d21b, 0 0 22px #ffe27a; }
 @media (orientation: portrait) { #radioov .rd-panel { width: 92vw; } #radioov .an-btn { aspect-ratio: 1; } }
 @media (max-height: 420px) { #radioov .rd-radio { height: 6vh; min-height: 34px; } #radioov .rd-dir { width: 9vh; height: 9vh; min-width: 52px; min-height: 52px; } }
-body:has(#radioov.on) #caption { z-index: 13; }
-body:has(#radioov.on) #flashbtn, body:has(#radioov.on) #hidehud, body:has(#radioov.on) #puphud { display: none; }
+body:has(#radioov.on) #caption { z-index: 10; }
+body:has(#radioov.on) #flashbtn, body:has(#radioov.on) #hidehud, body:has(#radioov.on) #puphud, #gtoolbtn, #gtooldial { display: none !important; }
 
 /* ---- v0.11 bunker home, geiger tool, word signs ---- */
 #bunkacts { position: fixed; left: 50%; bottom: calc(18px + var(--safe-b)); transform: translateX(-50%); display: none; gap: 10px; z-index: 15; pointer-events: none; }
@@ -346,3 +346,42 @@ body:has(#radioov.on) #flashbtn, body:has(#radioov.on) #hidehud, body:has(#radio
   #bunkacts button { width: 62px; height: 62px; }
   #wordov .wo-l { width: 56px; height: 70px; font-size: 36px; line-height: 70px; }
 }
+
+/* v0.12 Batch C — number pads, letter cards, count overlay */
+#gcountov { position: fixed; inset: 0; z-index: 12; display: none; align-items: center; justify-content: center; padding: calc(72px + var(--safe-t)) 10px calc(72px + var(--safe-b)); box-sizing: border-box; background: rgba(8,12,6,.72); touch-action: none; }
+#gcountov.on { display: flex; }
+#gcountov .gc-panel { width: min(88vw, 560px); padding: 2.2vh 2.4vh 2.6vh; border-radius: 22px; background: linear-gradient(#2a3820, #162010); box-shadow: inset 0 0 0 5px #1a2410, 0 0 0 3px #9fdc6a, 0 18px 40px rgba(0,0,0,.7); }
+#gcountov .gc-stars { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.4vh; min-height: 12vh; margin-bottom: 2vh; }
+#gcountov .gc-stars b { width: 8vh; height: 8vh; min-width: 44px; min-height: 44px; background-size: contain; background-repeat: no-repeat; background-position: center; filter: drop-shadow(0 0 8px #f2c318); }
+#gcountov .gc-nums, #ffnum .ff-nums { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1vh; }
+.nb { aspect-ratio: .85; min-height: 64px; border-radius: 16px; padding: 4px 0 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(ellipse at 40% 30%, #fff8e8, #f0e0c0 55%, #c9a36a); box-shadow: inset 0 -6px 0 rgba(0,0,0,.18), 0 0 0 3px #2a2a12, 0 0 0 5px #f4d21b, 0 6px 10px rgba(0,0,0,.45); color: #2a2a12; touch-action: none; }
+.nb b { font: 900 4.4vh/1 system-ui, sans-serif; }
+.nb i { font: 700 1.6vh/1 system-ui, sans-serif; letter-spacing: 1px; color: #6a5a20; font-style: normal; }
+.nb.lit { transform: translateY(2px); }
+.nb.nope { animation: bknope .45s; }
+.nb.hint { animation: sphint 1s ease-in-out 2; box-shadow: inset 0 -6px 0 rgba(0,0,0,.18), 0 0 0 3px #2a2a12, 0 0 0 6px #ffe27a, 0 0 18px #ffe27a; }
+#ffnum { position: fixed; left: 50%; bottom: calc(18px + var(--safe-b)); transform: translateX(-50%); z-index: 12; display: none; width: min(92vw, 640px); pointer-events: auto; }
+#ffnum.on { display: block; }
+#ffnum .ff-q { padding: 1.4vh 1.6vh 1.8vh; border-radius: 22px; background: rgba(10,14,6,.88); box-shadow: 0 0 0 3px #f6e45a, 0 12px 28px rgba(0,0,0,.6); }
+#ffnum .ff-pics { display: flex; align-items: center; justify-content: center; gap: 1vh; min-height: 6vh; margin-bottom: 1.2vh; flex-wrap: wrap; }
+#ffnum .ff-pic { width: 5.2vh; height: 5.2vh; min-width: 28px; min-height: 28px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fffad0, #eaff6a 40%, rgba(170,235,40,.1) 70%, transparent 71%); box-shadow: 0 0 10px #eaff6a; }
+#ffnum .ff-pics em { font: 900 4vh/1 system-ui, sans-serif; color: #f6e45a; padding: 0 .4vh; }
+@media (max-height: 420px) { #gcountov .gc-stars b { width: 6vh; height: 6vh; } .nb { min-height: 48px; } #ffnum { width: min(96vw, 700px); } }
+
+#soupov .sp-slots { display: flex; justify-content: center; gap: 1.6vh; margin: 0 0 1.6vh; }
+#soupov .sp-slots b { width: 7.2vh; height: 8vh; min-width: 40px; min-height: 44px; border-radius: 14px; background: #fff8e8; box-shadow: inset 0 0 0 4px #2a1a10, 0 0 0 3px #c9a36a; display: flex; align-items: center; justify-content: center; font: 900 4.4vh/1 system-ui, sans-serif; color: #2a1a10; }
+#soupov .sp-slots b.on { background: #ffe27a; box-shadow: inset 0 0 0 4px #2a1a10, 0 0 0 3px #f4d21b, 0 0 16px #ffe27a; }
+#soupov .let-btn, #radioov .let-btn { aspect-ratio: .85; min-height: 44px; border-radius: 14px; padding: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at 40% 30%, #fff8e8, #f0e0c0 55%, #c9a36a); box-shadow: inset 0 -6px 0 rgba(0,0,0,.2), 0 0 0 3px #3a2a18, 0 0 0 5px #c9a36a, 0 6px 10px rgba(0,0,0,.45); color: #2a1a10; font: 900 3.8vh/1 system-ui, sans-serif; touch-action: none; }
+#soupov .let-btn.lit, #radioov .let-btn.lit { transform: translateY(3px); }
+#soupov .let-btn.nope, #radioov .let-btn.nope { animation: bknope .45s; }
+#soupov .let-btn.hint, #radioov .let-btn.hint { animation: sphint 1s ease-in-out 2; box-shadow: inset 0 -8px 0 rgba(0,0,0,.2), 0 0 0 4px #3a2a18, 0 0 0 7px #f4d21b, 0 0 22px #ffe27a; }
+#radioov .rd-grid { grid-template-columns: repeat(6, 1fr); }
+#radioov .rd-pic { display: none; width: 9vh; height: 9vh; min-width: 48px; min-height: 48px; margin: 0 auto 1vh; border-radius: 16px; background: #fff8e8; box-shadow: inset 0 0 0 3px #2a1a10, 0 0 0 3px #c9a36a; align-items: center; justify-content: center; overflow: hidden; }
+#radioov .rd-pic.on { display: flex; }
+#radioov .rd-pic img { width: 80%; height: 80%; object-fit: contain; pointer-events: none; }
+@media (max-height: 420px) { #soupov .sp-slots b { width: 7vh; height: 8vh; } #radioov .let-btn, #soupov .let-btn { min-height: 42px; } }
+body:has(#gcountov.on) #caption, body:has(#ffnum.on) #caption { z-index: 13; }
+
+body:has(#gcountov.on) #gtoolbtn, body:has(#gcountov.on) #gtooldial,
+body:has(#ffnum.on) #gtoolbtn, body:has(#ffnum.on) #gtooldial,
+body:has(#wordov.on) #gtoolbtn, body:has(#wordov.on) #gtooldial { display: none !important; }
