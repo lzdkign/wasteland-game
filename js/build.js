@@ -96,8 +96,9 @@ export function signTexture(kind) {
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 export class Signs {
-  constructor() { this.sq = []; this.tri = []; this.posts = []; }
+  constructor() { this.sq = []; this.tri = []; this.posts = []; this.spots = []; }
   add(x, z, { ry = 0, kind = 'sq', lean = .12, h = 1.35, s = .62, R = Math.random } = {}) {
+    this.spots.push({ x, z });
     const y = heightAt(x, z), lx = (R() - .5) * lean * 2, lz = (R() - .5) * lean * 2;
     const p = new THREE.CylinderGeometry(.03, .035, h, 6); p.translate(0, h / 2, 0); place(p, x, y - .1, z, lx, ry, lz); this.posts.push(clean(p));
     const pl = new THREE.PlaneGeometry(s, s); pl.translate(0, h - s * .45, .04); const g2 = pl.clone(); g2.rotateY(Math.PI); g2.translate(0, 0, 0);

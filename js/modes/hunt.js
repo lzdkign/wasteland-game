@@ -7,6 +7,7 @@ import { heightAt, RINGS, world, ringAt, inRing } from '../world.js';
 import { iconURL } from '../icons.js';
 import { HUNT_TIPS } from '../data.js';
 import { pictoSign } from '../build.js';
+import { bindPress } from '../ui.js';
 
 const $ = s => document.querySelector(s);
 const img = (name, o) => `<img src="${iconURL(name, o)}" alt="">`;
@@ -89,20 +90,20 @@ const hunt = {
     pictoSign(scene, START_SIGN.x, START_SIGN.z, 'magnifier', { bg: this.color, h: 2.1, size: 1 }); // the hunt board at camp
     // ---- HUD: menu button (top right), checklist (top), hint button (bottom right), hint chip, hunt list overlay ----
     const hb = document.createElement('button'); hb.id = 'huntbtn'; hb.className = 'rbtn'; hb.setAttribute('aria-label', 'Scavenger hunt'); hb.innerHTML = img('magnifier', { col: '#161616' });
-    $('#hud .tr').insertBefore(hb, $('#suitbtn')); hb.onclick = () => this.menu();
+    $('#hud .tr').insertBefore(hb, $('#suitbtn')); bindPress(hb, () => this.menu());
     const bar = this.bar = document.createElement('div'); bar.id = 'huntbar';
     bar.innerHTML = ITEMS.map(it => `<b data-id="${it.id}">${img(it.id, { bg: it.color, ring: '#fff', size: 112 })}<i>${img('check', { col: '#fff', bg: '#3fae3a', size: 64 })}</i></b>`).join('');
-    bar.onclick = () => this.menu(); $('#hud').appendChild(bar);
-    const hint = document.createElement('button'); hint.id = 'hintbtn'; hint.setAttribute('aria-label', 'Hint'); hint.innerHTML = img('bulb', { col: '#161616' }); hint.onclick = () => this.hint(false); document.body.appendChild(hint);
+    bindPress(bar, () => this.menu()); $('#hud').appendChild(bar);
+    const hint = document.createElement('button'); hint.id = 'hintbtn'; hint.setAttribute('aria-label', 'Hint'); hint.innerHTML = img('bulb', { col: '#161616' }); bindPress(hint, () => this.hint(false)); document.body.appendChild(hint);
     const chip = this.chip = document.createElement('div'); chip.id = 'hintchip'; chip.innerHTML = '<span class="pic"></span><span class="lvl"></span><span class="txt"></span>'; document.body.appendChild(chip);
     const ov = document.createElement('div'); ov.id = 'huntov';
     ov.innerHTML = `<div class="inner"><div class="hgrid">${ITEMS.map(it => `<div class="hcard" data-id="${it.id}"><div class="pic">${img(it.id, { bg: it.color, size: 200 })}</div><i>${img('check', { col: '#fff', bg: '#3fae3a', size: 96 })}</i>${it.zone ? `<em style="background:${RINGS.find(r => r.id === it.zone).color}">${it.zone}</em>` : ''}</div>`).join('')}</div>
       <div class="hbtns"><button class="h-hint" aria-label="Hint">${img('bulb', { col: '#161616' })}</button><button class="h-restart" aria-label="Start over">${img('restart', { col: '#fff' })}</button></div></div>
       <button class="close" aria-label="Close">${img('close', { col: '#fff' })}</button>`;
     document.body.appendChild(ov); this.ov = ov;
-    ov.querySelector('.close').onclick = () => this.closeMenu();
-    ov.querySelector('.h-hint').onclick = () => { this.closeMenu(); this.hint(false); };
-    ov.querySelector('.h-restart').onclick = () => { this.closeMenu(); this.restart(); };
+    bindPress(ov.querySelector('.close'), () => this.closeMenu());
+    bindPress(ov.querySelector('.h-hint'), () => { this.closeMenu(); this.hint(false); });
+    bindPress(ov.querySelector('.h-restart'), () => { this.closeMenu(); this.restart(); });
     // restore saved progress
     const sv = ctx.save.hunt || {}; this.found = new Set((sv.found || []).filter(id => ITEMS.some(i => i.id === id))); this.hints = sv.hints || {}; this.on = !!sv.on; this.done = this.on && this.found.size >= ITEMS.length;
     this.refresh();
@@ -160,7 +161,7 @@ const hunt = {
     if (auto) { N.play('hunt_auto', { prio: 3 }); lines.forEach(l => N.play(l, { prio: 3, queue: true })); }
     else { N.play(lines[0], { prio: 6 }); lines.slice(1).forEach(l => N.play(l, { prio: 6, queue: true })); }
     this.glowUntil = this.t + 60; if (lvl >= 2) this.beepUntil = lvl === 3 ? 1e9 : this.t + 50; this.arrowOn = lvl >= 3;
-    this.sinceHint = 0; this.idle = 0; this.minD = 1e9;
+    this.sinceHint = 0; this.idle = 0; this.minD = 1e9; this.hinting = true; clearTimeout(this._hintT); this._hintT = setTimeout(() => { this.hinting = false; }, 9000);
     ctx.Sfx.pop(); ctx.ui.flash('bulb', '#f4d21b');
     // short caption chip: item picture + 1/2/3 bulbs + a few words (or the suit you need)
     const tips = HUNT_TIPS[it.id] || [], txt = need ? `Need Level ${it.zone} suit` : lvl === 3 ? 'Follow the arrow' : tips[lvl - 1] || '';
@@ -210,12 +211,18 @@ const hunt = {
       const d = Math.hypot(p.x - tgt.x, p.z - tgt.z), iv = Math.max(.12, Math.min(1.5, .1 + d / 45));
       this.beepAcc -= dt; if (this.beepAcc <= 0) { this.beepAcc = iv; ctx.Sfx.tone(d < 6 ? 1560 : 1250, .07, { g: .11, type: 'sine' }); const hb = $('#hintbtn'); hb.classList.remove('beep'); void hb.offsetWidth; hb.classList.add('beep'); }
     }
-    // the arrow on the ground, a couple of steps ahead, pointing the way
-    if (tgt && this.arrowOn) {
-      const w = this.waypoint(tgt), dx = w.x - p.x, dz = w.z - p.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, ad = Math.min(3.6, Math.max(.8, d - .5));
-      const ax = p.x + ux * ad, az = p.z + uz * ad; this.arrow.visible = d > 1.2; this.arrow.position.set(ax, heightAt(ax, az) + .07 + .04 * Math.sin(t * 5), az);
-      this.arrow.rotation.y = Math.atan2(-ux, -uz); this.arrow.scale.setScalar(1.5 + .12 * Math.sin(t * 5));
-    } else this.arrow.visible = false;
+    // breadcrumb trail + beam + screen-edge pointer (full path through gates/closets)
+    this.arrow.visible = false;
+    if (tgt && this.arrowOn && ctx.guide) {
+      const hz = ringOf(p.x, p.z), iz = ringOf(tgt.x, tgt.z), path = [{ x: p.x, z: p.z }];
+      if (hz && hz !== iz) path.push({ x: hz.gate[0], z: hz.gate[1] });
+      if (iz && hz !== iz) {
+        if (ctx.hero.level < tgt.level) { const c = (ctx.area.closets || []).find(c => c.ring === iz); if (c) path.push({ x: (c.front || c.inside).x, z: (c.front || c.inside).z }); }
+        path.push({ x: iz.gate[0], z: iz.gate[1] });
+      }
+      path.push({ x: tgt.x, z: tgt.z });
+      ctx.guide.set('hunt', p, tgt, { path, color: 0xff8a3d, icon: tgt.id || 'magnifier', needSuit: ctx.hero.level < tgt.level, level: tgt.level });
+    } else if (ctx.guide) ctx.guide.clear('hunt');
     // automatic hints when needed (not too chatty)
     const busy = ctx.overlay || ctx.activeGame || ctx.Narrator.busy();
     this.sinceFound += dt; this.sinceHint += dt; this.idle = h.speed < .15 ? this.idle + dt : 0;

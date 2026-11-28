@@ -168,7 +168,61 @@ Radiation storms stay on the timer and never alternate with chases. `chase_warn`
 - Voice: new/changed radio lines recorded with George. Animal calls and radio static are synthesized SFX.
 - Tests: tools/radio.mjs (approach, wrong-way tune, lock in, wrong animal, 5 matches, 50 points, mission, replay + exit).
 
+## v0.10 — Batch A: chase, storms, talk, guidance trail, play-button fix (Nov 28, 2026)
+Shipped on this increment (quick-fix batch, published so Q can play sooner):
+
+- Play buttons (t37u, high priority): tapping Play now reliably starts Geiger, Bunker, Firefly, Soup,
+  Radio, and the Hunt board, including after exit/re-enter and after a storm or chase. Root cause:
+  `UI.setAction` rewrote the button's `innerHTML` every frame while the explorer stood in the offer
+  radius, which cancelled in-flight iOS touches so the click often never fired; the button also used
+  `onclick` only. Fix: `bindPress` (pointerup + debounced click), rewrite the picture only when the
+  icon/color actually changes, `#action` z-index 20 with pointer-events only when `.on`, `play()`
+  unlocks audio and clears the button before `start()`, and the hunt board offers a magnifier action.
+  Tests: `tools/play.mjs`.
+- Chase (t29u, tuned by t39u): trigger is ~10 feet (3 m), not ~12 m. A tense kid-safe looping chase
+  music starts with the warning. Zombies pursue immediately at 88% of run speed (hero max 3.2 m/s →
+  2.82), with a short 98% burst (~1.2 s) at the start. A 3 s grace at the beginning; after that they
+  can catch you even during the remaining warning. Running straight to a highlighted hide reliably
+  wins; standing still or wandering lets them catch up. Chase ends at a hide/building/closet
+  (succeed), at camp/safe land (all-clear + `chase_safe`), a reset, or a catch: infection + voiced
+  `chase_down`, fade, wake at the medic tent still infected (the medic then cures). Music fades on
+  any end. 40 s cooldown. Never starts already in a safe zone. Tests in `tools/t25.mjs`.
+- Storms (t34u): siren continues until a safe house, but if you don't make it in 30 seconds you wake
+  at the medic (visible countdown ring, kid-safe fade, no star loss). Storms auto-trigger about every
+  3–4 minutes (`FIRST_AUTO` 210 s, then `STORM_GAP` 200 + up to 40). Never during a mini-game, hunt
+  hint, closet change, or other modal.
+- Tap-to-talk (t31u): tapping any person (gate crews, indoor Level A guards, medic, vet, other
+  friendly NPCs — not the infected) plays 3–5 rotating kid-friendly in-character lines (Chris), with
+  a caption and a speech bubble / wave, and generous iPhone hit targets. A vet NPC now stands at the
+  vet tent. Tests: `tools/talk.mjs`.
+- Level A suit (t32u): the boy's Level A suit now matches the guards/crew (fully encapsulating, large
+  clear face shield, SCBA tank bulge, taped gloves/boots, wrinkles/seams, realistic sheen), scaled
+  to Eli, no clipping.
+- Puppy mission (t38u): a tall glowing sky beam and floating paw balloon mark the puppy (and the vet
+  tent once you're carrying it), visible from far away. An X on the puppy HUD cancels the mission
+  (the puppy returns to its spot; walk up or tap it to start again).
+- Guidance (t43u): the old ground arrow pointed the wrong way because the mesh tip sat on local -Z
+  after `rotateX(-PI/2)`, while `rotation.y = atan2(dx, dz)` aims local -Z at *minus* the target
+  (Three.js `lookAt` aims +Z). Replaced for hunt, puppy, danger hides, and suit-need closets with a
+  glowing breadcrumb sparkle trail on the ground (routes through gates/doors and closets when
+  needed), flowing toward the destination, a tall light beam over the target, and a screen-edge HUD
+  pointer computed from the projected target so it always matches. Tests: `tools/guide.mjs` (trail
+  and pointer vs the true target vector from several camera angles).
+- Voice: re-recorded `chase_warn` / `chase_safe` / `chase_down`; new talk lines (`talk_C*`, `talk_B*`,
+  `talk_A*`, `talk_med*`, `talk_vet*`, `talk_in*`) and `pup_cancel` (George / Chris, ElevenLabs).
+- Screenshots: `/workspace/wasteland-game-shots/v10-chase-trail.png`, `v10-chase-medic.png`,
+  `v10-levelA-guard.png`, `v10-puppy-guide.png`.
+
 ## NEXT
-All five planned mini-games are published (Geiger Hunt, Bunker Buttons, Firefly Meadow, Feel-Better Soup,
-Radio Tower Echo), plus the v0.7 shared systems. No further mini-games are queued.
+Queued for a later increment (do not start in this publish):
+- Bunker walk-in interior after a Bunker Buttons win (t40u): door stays open and is persisted; fade
+  like other buildings; interior both homey (lamps, bunks, quilts, kitchen, table, radio) and cool
+  (console, periscope, red lever); golden GP-5 reward, narrated welcome, safe house for storms/chases.
+- Bunker activities (t41u): sleep in a bunk (fade, snore/lullaby, skip to morning, "Good morning!");
+  eat at the kitchen/table (picture picker, eat anim, small bonus); Hazmat TV on a couch; pajamas
+  wardrobe (bunker only; leaving or closets swap back).
+- Handheld Geiger counter tool (t36u): big picture button, realistic handheld counter, clicks/needle
+  near radiation, on-screen dial, silent when put away.
+- Readable words; later, spelling/math conversion. Bunker Buttons stays Simon/memory (t36u overrides
+  t35u for Bunker only).
 

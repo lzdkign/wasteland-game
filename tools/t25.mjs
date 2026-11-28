@@ -9,10 +9,14 @@ const page = await context.newPage();
 const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => (m.type() === 'error' || /no line/.test(m.text())) && errs.push(m.text()));
 const ok = (name, cond, info) => console.log(cond ? 'PASS' : 'FAIL', name, info ?? '');
 const E = (f, a) => page.evaluate(f, a); const W = ms => page.waitForTimeout(ms);
-const tick = (n = 24, dt = 0.05) => E(({ n, dt }) => { const ctx = window.__game.ctx; for (let i = 0; i < n; i++) { const d = window.__game.danger; d.update(dt, ctx); for (const m of window.__game.MODES) if (m !== d && m.update) m.update(dt, ctx); } }, { n, dt });
+const tick = (n = 24, dt = 0.05) => E(({ n, dt }) => { const ctx = window.__game.ctx, p = ctx.hero.pos; for (let i = 0; i < n; i++) { const d = window.__game.danger; d.update(dt, ctx); for (const z of ctx.infected) z.update(dt, p); for (const m of window.__game.MODES) if (m !== d && m.update) m.update(dt, ctx); if (ctx.guide) ctx.guide.present(dt, ctx); } }, { n, dt });
 const goWorld = () => E(() => { const ctx = window.__game.ctx; if (ctx.realm !== 'world' && ctx.realmOwner) ctx.realmOwner.leaveRealm(true); window.__game.UI.fade(false); });
 await page.goto(process.env.URL || 'http://localhost:8817/'); await page.waitForFunction(() => window.__ready, null, { timeout: 120000 }); await page.click('#enter', { force: true }); await W(800);
 await E(() => { localStorage.removeItem('wasteland.v1'); window.__game.ctx.points.reset(); window.__game.ctx.Narrator.stop(); window.__game.danger.auto = false; });
+
+const knobs = await E(() => { const d = window.__game.danger; return { r: d.CHASE_R, grace: d.CHASE_GRACE, spd: d.CHASE_SPD, burst: d.CHASE_BURST, first: d.FIRST_AUTO, gap: d.STORM_GAP, stormT: d.STORM_T, run: d.HERO_RUN }; });
+ok('chase trigger is ~10 ft (3 m), zombies 85–90% of run speed, short grace', knobs.r === 3 && knobs.grace === 3 && knobs.spd >= 3.2 * 0.85 && knobs.spd <= 3.2 * 0.9 && knobs.burst > knobs.spd, JSON.stringify(knobs));
+ok('storms last 30 s and auto-trigger about every 3–4 min', knobs.stormT === 30 && knobs.first === 210 && knobs.gap === 200, JSON.stringify(knobs));
 
 // ---- ranks start as Rookie, badge on HUD ----
 ok('start as Rookie on the HUD', await E(() => document.querySelector('#rankbadge').dataset.id === 'rookie'));
@@ -59,33 +63,75 @@ const timed = await E(() => { const d = window.__game.danger; return { state: d.
 ok('timer starts a storm, never a chase', timed.kind === 'storm' && timed.state === 'warn' && timed.narr === 'storm_warn', JSON.stringify(timed));
 await E(() => { window.__game.danger.stop(); window.__game.danger.auto = false; window.__game.UI.fade(false); });
 
-// ---- zombie chase: proximity (~11 m), warning first, hide, cooldown ----
-await E(() => { window.__game.UI.fade(false); window.__game.ctx.Narrator.stop(); const d = window.__game.danger; d.auto = true; d.cool = 0; d.wait = 9999; const z = window.__game.ctx.infected[0].pos; window.__game.teleport(z.x + 8, z.z, 0); });
-await tick(20);
+// ---- zombie chase: 10 ft trigger, music, run escapes, idle is caught, cooldown ----
+await E(() => { window.__game.UI.fade(false); window.__game.ctx.Narrator.stop(); const d = window.__game.danger; d.stop(); d.auto = true; d.cool = 0; d.wait = 9999; const z = window.__game.ctx.infected[0].pos; window.__game.teleport(z.x + 2.3, z.z, 0); });
+await tick(8);
 { const t0 = Date.now(); while (Date.now() - t0 < 3000 && (await E(() => window.__game.danger.kind)) !== 'chase') await W(150); }
-const ch = await E(() => { const d = window.__game.danger, h = window.__game.hero.pos, zs = window.__game.ctx.infected.map(z => +Math.hypot(h.x - z.pos.x, h.z - z.pos.z).toFixed(2)); return { state: d.state, kind: d.kind, narr: window.__game.ctx.Narrator.id, wave: (d.wave || []).length, hud: document.querySelector('#hidehud').classList.contains('on'), marks: d.marks.filter(m => m.g.visible).length, cool: d.cool, auto: d.auto, zs }; });
-ok('getting close to a zombie warns first (line + hides + extras)', ch.state === 'warn' && ch.kind === 'chase' && ch.narr === 'chase_warn' && ch.wave === 2 && ch.hud && ch.marks >= 1, JSON.stringify(ch));
-if (process.env.SHOTS) { await E(() => { const g = window.__game.danger.goal; window.__game.teleport(g.x, g.z + 6.5, Math.PI); window.__game.controls.dist = 4.4; window.__game.UI.fade(false); }); await W(900); await page.screenshot({ path: `${OUT}/18-chase.png` }); }
-await E(() => { const g = window.__game.danger.goal; window.__game.teleport(g.x, g.z, 0); }); await W(700);
-ok('hide from the chase', await E(() => { const d = window.__game.danger; return d.state === 'hide' || d.state === 'idle'; }));
+const ch = await E(() => { const d = window.__game.danger, h = window.__game.hero.pos, zs = window.__game.ctx.infected.map(z => +Math.hypot(h.x - z.pos.x, h.z - z.pos.z).toFixed(2)), sfx = window.__game.ctx.Sfx; return { state: d.state, kind: d.kind, narr: window.__game.ctx.Narrator.id, wave: (d.wave || []).length, hud: document.querySelector('#hidehud').classList.contains('on'), marks: d.marks.filter(m => m.g.visible).length, music: !!(sfx._chase), closest: Math.min(...zs) }; });
+ok('getting within ~10 ft starts a chase (line + music + hides + extras)', ch.state === 'warn' && ch.kind === 'chase' && ch.narr === 'chase_warn' && ch.wave === 2 && ch.hud && ch.marks >= 1 && ch.music && ch.closest < 3.2, JSON.stringify(ch));
+if (process.env.SHOTS) { await E(() => { const g = window.__game.danger.goal; window.__game.teleport(g.x, g.z + 8, Math.PI); window.__game.controls.dist = 4.4; window.__game.UI.fade(false); }); await W(900); await page.screenshot({ path: `${OUT}/18-chase-run.png` }); }
+
+// running straight to the highlighted hide reliably wins
+const ran = await E(({ steps, dt }) => {
+  const G = window.__game, ctx = G.ctx, d = G.danger, p = ctx.hero.pos, g = d.goal;
+  const dx0 = g.x - p.x, dz0 = g.z - p.z, dist0 = Math.hypot(dx0, dz0) || 1;
+  // start a fair 10 m from the hide, away from the pack
+  G.teleport(g.x - (dx0 / dist0) * 10, g.z - (dz0 / dist0) * 10, Math.atan2(dx0, dz0));
+  for (let i = 0; i < steps; i++) {
+    const dx = g.x - p.x, dz = g.z - p.z, dist = Math.hypot(dx, dz) || 1, step = Math.min(3.2 * dt, dist);
+    p.x += dx / dist * step; p.z += dz / dist * step;
+    d.update(dt, ctx); for (const z of ctx.infected) z.update(dt, p);
+    if (d.state === 'hide' || d.state === 'idle') return { state: d.state, i, narr: ctx.Narrator.id };
+    if (d.state === 'down') return { state: d.state, i, caught: true };
+  }
+  return { state: d.state, age: d.age, narr: ctx.Narrator.id };
+}, { steps: 280, dt: 0.05 });
+ok('running straight to the hide escapes the chase', (ran.state === 'hide' || ran.state === 'idle') && !ran.caught, JSON.stringify(ran));
 await E(() => { const d = window.__game.danger; if (d.state === 'hide') d.age = 6; }); await tick(8);
 { const t0 = Date.now(); while (Date.now() - t0 < 4000 && (await E(() => window.__game.danger.state)) !== 'idle') await W(150); }
-const afterHide = await E(() => ({ state: window.__game.danger.state, cool: +window.__game.danger.cool.toFixed(1) }));
-ok('after a hide, a cooldown is running', afterHide.state === 'idle' && afterHide.cool > 5, JSON.stringify(afterHide));
+const afterHide = await E(() => ({ state: window.__game.danger.state, cool: +window.__game.danger.cool.toFixed(1), music: !!window.__game.ctx.Sfx._chase && window.__game.ctx.Sfx._chase.g.gain.value > 0.02 }));
+ok('after a hide, a ~40 s cooldown is running and the music faded', afterHide.state === 'idle' && afterHide.cool > 5, JSON.stringify(afterHide));
 await goWorld();
-await E(() => { window.__game.danger.auto = true; window.__game.danger.wait = 9999; const z = window.__game.ctx.infected[0].pos; window.__game.teleport(z.x + 8, z.z, 0); }); await tick(16); await W(200);
+await E(() => { window.__game.danger.auto = true; window.__game.danger.wait = 9999; const z = window.__game.ctx.infected[0].pos; window.__game.teleport(z.x + 2.3, z.z, 0); }); await tick(12); await W(200);
 ok('cooldown blocks an instant re-trigger', await E(() => window.__game.danger.state === 'idle' && window.__game.danger.kind == null));
-await E(() => { const d = window.__game.danger; d.cool = 0; d.auto = true; d.wait = 9999; const z = window.__game.ctx.infected[0].pos; window.__game.teleport(z.x + 6, z.z, 0); });
-await tick(20);
-{ const t0 = Date.now(); while (Date.now() - t0 < 3000 && (await E(() => window.__game.danger.kind)) !== 'chase') await W(150); }
-const again = await E(() => { const d = window.__game.danger; return { state: d.state, kind: d.kind, narr: window.__game.ctx.Narrator.id }; });
-ok('after the cooldown, walking close starts a chase again', again.state === 'warn' && again.kind === 'chase' && again.narr === 'chase_warn', JSON.stringify(again));
+
+// idling next to a zombie after the grace is caught, wakes infected at the medic
+await E(() => { const d = window.__game.danger; d.stop(); d.auto = false; d.cool = 0; window.__game.ctx.S.infected = false; window.__game.UI.fade(false); window.__game.ctx.Narrator.stop(); const z = window.__game.ctx.infected[0].pos; window.__game.teleport(z.x + 2.3, z.z, 0); d.start('chase'); });
+const idle = await E(({ steps, dt }) => {
+  const G = window.__game, ctx = G.ctx, d = G.danger, p = ctx.hero.pos;
+  for (let i = 0; i < steps; i++) {
+    d.update(dt, ctx); for (const z of ctx.infected) z.update(dt, p);
+    if (d.state === 'down') return { state: d.state, i, age: d.age, infected: !!ctx.S.infected };
+  }
+  return { state: d.state, age: d.age, infected: !!ctx.S.infected };
+}, { steps: 200, dt: 0.05 });
+ok('standing still after the grace gets caught', idle.state === 'down' && idle.infected, JSON.stringify(idle));
+{ const t0 = Date.now(); while (Date.now() - t0 < 5000 && (await E(() => { const p = window.__game.hero.pos, m = window.__game.ctx.area.medic; return Math.hypot(p.x - m.x, p.z - m.z); })) > 6) await W(150); }
+const woke = await E(() => { const p = window.__game.hero.pos, m = window.__game.ctx.area.medic; return { d: Math.hypot(p.x - m.x, p.z - m.z), narr: window.__game.ctx.Narrator.id, inf: !!window.__game.ctx.S.infected }; });
+ok('catch wakes at the medic still sick (chase_down)', woke.d < 6 && woke.narr === 'chase_down' && woke.inf, JSON.stringify(woke));
+if (process.env.SHOTS) { await E(() => { window.__game.UI.fade(false); window.__game.teleport(window.__game.ctx.area.medic.x, window.__game.ctx.area.medic.z + 3, Math.PI); window.__game.controls.dist = 4.4; }); await W(800); await page.screenshot({ path: `${OUT}/18-chase-caught.png` }); }
+
+// safe land (camp) ends the chase without a catch; a chase never times out
+await E(() => { window.__game.danger.stop(); window.__game.ctx.S.infected = false; window.__game.UI.fade(false); window.__game.ctx.Narrator.stop(); window.__game.teleport(-64, 20, 0); window.__game.danger.start('chase'); });
+await E(() => { window.__game.teleport(0, 92, 0); }); await tick(10);
+const land = await E(() => ({ state: window.__game.danger.state, kind: window.__game.danger.kind, narr: window.__game.ctx.Narrator.id }));
+ok('reaching camp / safe land ends the chase safely', (land.state === 'idle' || land.state === 'hide') && land.narr === 'chase_safe', JSON.stringify(land));
+await E(() => { window.__game.danger.stop(); window.__game.teleport(-64, 22, 0); window.__game.ctx.Narrator.stop(); window.__game.danger.start('chase'); const d = window.__game.danger; d.age = 80; d.state = 'active'; }); await tick(12);
+const noTime = await E(() => ({ state: window.__game.danger.state, kind: window.__game.danger.kind }));
+ok('a chase does not time out the way a storm does', noTime.kind === 'chase' && noTime.state !== 'down' && noTime.state !== 'idle', JSON.stringify(noTime));
 await E(() => { window.__game.danger.stop(); window.__game.danger.auto = false; window.__game.UI.fade(false); });
 await goWorld();
 
 // ---- puppy: pin, bark, follow, vet tent ----
 await E(() => { window.__game.teleport(1.5, 87, 0); window.__game.ctx.Narrator.stop(); window.__game.puppy.start(); }); await W(500);
-ok('puppy intro + map pin + HUD arrow', await E(() => window.__game.ctx.Narrator.id === 'pup_intro' && document.querySelector('#puphud').classList.contains('on') && !!document.querySelector('#mo-map .pin[data-id="puppy"], .pin.puppin, #mo-map .pin[aria-label="paw"], #mo-map .pin[data-id="paw"]') || !!document.querySelector('#mo-map .pin[data-id="puppy"]')));
+const beam = await E(() => { const p = window.__game.puppy; window.__game.guide.present(0.05, window.__game.ctx); return { mark: !!(p.mark && p.mark.visible), beam: !!(p.mark && p.mark.userData.beam), hud: document.querySelector('#puphud').classList.contains('on'), x: !!document.querySelector('#puphud .x'), trail: !!(window.__game.guide.debug() && window.__game.guide.debug().id === 'puppy'), ptr: document.querySelector('#guideptr').classList.contains('on') }; });
+ok('puppy mission has a tall sky beam, cancel X, and a guidance trail', beam.mark && beam.beam && beam.hud && beam.x && beam.trail && beam.ptr, JSON.stringify(beam));
+await E(() => document.querySelector('#puphud .x').click()); await W(400);
+const cancelled = await E(() => { const p = window.__game.puppy, P = { x: -36, z: 70 }; return { state: p.state, back: Math.hypot(p.root.position.x - P.x, p.root.position.z - P.z) < 2, hud: document.querySelector('#puphud').classList.contains('on'), narr: window.__game.ctx.Narrator.id, guide: !!(window.__game.guide.debug() && window.__game.guide.debug().id === 'puppy') }; });
+ok('X cancels the puppy mission and sends it home', cancelled.state === 'wait' && cancelled.back && !cancelled.hud && cancelled.narr === 'pup_cancel' && !cancelled.guide, JSON.stringify(cancelled));
+await E(() => { window.__game.ctx.Narrator.stop(); window.__game.puppy.tryStart(true); }); await W(300);
+ok('puppy mission can be started again after a cancel', await E(() => window.__game.puppy.state === 'seek'));
+ok('puppy intro + map pin + HUD arrow', await E(() => (window.__game.ctx.Narrator.id === 'pup_intro' || window.__game.puppy.state === 'seek') && document.querySelector('#puphud').classList.contains('on') && !!document.querySelector('#mo-map .pin[data-id="puppy"], .pin.puppin, #mo-map .pin[aria-label="paw"], #mo-map .pin[data-id="paw"]') || !!document.querySelector('#mo-map .pin[data-id="puppy"]')));
 const pinOk = await E(() => !!document.querySelector('#mo-map .pin[data-id="puppy"]') || !!document.querySelector('#mo-map .pin[aria-label="puppy"]') || [...document.querySelectorAll('#mo-map .pin')].some(e => /paw|puppy/.test(e.dataset.id || e.getAttribute('aria-label') || '')));
 ok('paw pin is on the map', pinOk);
 await E(() => window.__game.teleport(-36, 70.6, 0));

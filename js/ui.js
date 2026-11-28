@@ -3,6 +3,27 @@ import { iconURL } from './icons.js';
 import { SUITS } from './figure.js';
 import { LINES } from './data.js';
 const $ = s => document.querySelector(s);
+
+// Pointer-up (and a debounced click fallback) so big picture buttons always fire on iPhone.
+// onclick alone is dropped when innerHTML is replaced mid-touch, or when a slight drag
+// meets the page's touchmove preventDefault. Playwright .click() still hits the click path.
+export function bindPress(el, fn) {
+  if (!el || el.dataset.pressBound) return; el.dataset.pressBound = '1';
+  let last = 0;
+  const fire = (e) => {
+    if (el.disabled || el.classList.contains('off')) return;
+    if (e && e.type === 'pointerup' && e.button != null && e.button !== 0) return;
+    if (e && e.clientX != null && e.type !== 'click') {
+      const r = el.getBoundingClientRect(), pad = 10;
+      if (e.clientX < r.left - pad || e.clientX > r.right + pad || e.clientY < r.top - pad || e.clientY > r.bottom + pad) return;
+    }
+    const now = performance.now(); if (now - last < 400) { if (e) { e.preventDefault(); e.stopPropagation(); } return; }
+    last = now; if (e) { e.preventDefault(); e.stopPropagation(); } fn(e);
+  };
+  el.addEventListener('pointerup', fire);
+  el.addEventListener('click', fire);
+  el.style.touchAction = 'manipulation';
+}
 const img = (name, o) => `<img src="${iconURL(name, o)}" alt="">`;
 
 export const UI = {
@@ -10,16 +31,23 @@ export const UI = {
     this.api = api;
     $('#mapbtn').innerHTML = img('map', { col: '#161616' }); $('#suitbtn').innerHTML = img('hanger'); $('#replay').innerHTML = img('speaker');
     $('#micbtn').innerHTML = img('mic'); $('#exit').innerHTML = img('close', { col: '#fff' });
-    $('#mapbtn').onclick = () => api.openMap(); $('#suitbtn').onclick = () => api.openWardrobe(); $('#replay').onclick = () => api.replay();
-    $('#suitbadge').onclick = () => api.openWardrobe();
-    $('#exit').onclick = () => this._exit && this._exit();
-    $('#action').onclick = () => this._act && this._act();
-    $('#wardrobe .close').innerHTML = img('close', { col: '#fff' }); $('#wardrobe .close').onclick = () => this.closeWardrobe();
-    $('#mapov .close').innerHTML = img('close', { col: '#fff' }); $('#mapov .close').onclick = () => this.closeMap();
+    bindPress($('#mapbtn'), () => api.openMap()); bindPress($('#suitbtn'), () => api.openWardrobe()); bindPress($('#replay'), () => api.replay());
+    bindPress($('#suitbadge'), () => api.openWardrobe());
+    bindPress($('#exit'), () => this._exit && this._exit());
+    bindPress($('#action'), () => this._act && this._act());
+    $('#wardrobe .close').innerHTML = img('close', { col: '#fff' }); bindPress($('#wardrobe .close'), () => this.closeWardrobe());
+    $('#mapov .close').innerHTML = img('close', { col: '#fff' }); bindPress($('#mapov .close'), () => this.closeMap());
   },
   // ---- action button (bottom right) ----
-  setAction({ icon, color = '#9fdc6a', onTap }) { const a = $('#action'); a.innerHTML = img(icon); a.style.background = color; a.classList.add('on'); this._act = onTap; },
-  clearAction() { $('#action').classList.remove('on', 'pulse'); this._act = null; },
+  setAction({ icon, color = '#9fdc6a', onTap }) {
+    const a = $('#action');
+    // only rewrite the picture when the icon changes — rebuilding innerHTML every frame
+    // cancels in-flight iOS touches, so the play button looked "dead"
+    if (a.dataset.icon !== icon) { a.innerHTML = img(icon); a.dataset.icon = icon; }
+    if (a.dataset.col !== color) { a.style.background = color; a.dataset.col = color; }
+    a.classList.add('on'); this._act = onTap;
+  },
+  clearAction() { const a = $('#action'); a.classList.remove('on', 'pulse'); this._act = null; },
   pulseAction(v) { $('#action').classList.toggle('pulse', !!v); },
   setExit(fn) { this._exit = fn; $('#exit').classList.toggle('on', !!fn); },
   flash(icon, color) { const f = $('#flash'); f.innerHTML = img(icon, { col: '#fff' }); f.style.background = color; f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); },
@@ -32,6 +60,8 @@ export const UI = {
   },
   // ---- crew speech bubble: picture of the suit you need ----
   bubble(show, x, y, url, color) { const b = $('#bubble'); b.classList.toggle('on', !!show); if (!show) return; x = Math.min(innerWidth - 300, Math.max(150, x)); y = Math.min(innerHeight - 40, Math.max(250, y)); b.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`; if (url && b.dataset.u !== url) { b.dataset.u = url; b.querySelector('.pic').style.backgroundImage = `url(${url})`; b.style.borderColor = color; } },
+  // little comic bubble over a talking person (caption is the spoken line)
+  talkBub(show, x, y) { const b = $('#talkbub'); if (!b) return; b.classList.toggle('on', !!show); if (!show) return; x = Math.min(innerWidth - 40, Math.max(40, x)); y = Math.min(innerHeight - 20, Math.max(40, y)); b.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`; },
   // ---- wardrobe ----
   buildWardrobe(thumbs) {
     const g = $('#wardrobe .grid'); g.innerHTML = '';

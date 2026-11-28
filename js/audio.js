@@ -120,6 +120,36 @@ export const Sfx = {
       const t = this.t(); this._static.g.gain.setTargetAtTime(0, t, .08); this._static.src.stop(t + .4); this._static = null;
     }
   },
+  // looping kid-safe chase bed: a soft low pulse + a simple minor ostinato. Fades in/out.
+  chaseMusic(on) {
+    if (!this.ctx) return;
+    if (on) {
+      if (this._chase) { this._chase.g.gain.setTargetAtTime(.15, this.t(), .12); return; }
+      const c = this.ctx, sr = c.sampleRate, dur = 3.2, n = Math.floor(sr * dur);
+      if (!this._chaseB) {
+        const b = c.createBuffer(1, n, sr), d = b.getChannelData(0);
+        const freqs = [164.8, 0, 196, 146.8, 164.8, 220, 196, 130.8, 164.8, 0, 196, 146.8, 174.6, 196, 130.8, 0];
+        for (let i = 0; i < n; i++) {
+          const tm = i / sr, beat = tm % 0.4, step = Math.floor((tm % dur) / 0.2), f = freqs[step % freqs.length];
+          const kick = Math.exp(-beat * 14) * Math.sin(2 * Math.PI * (72 + beat * 30) * 8 * beat);
+          const env = f ? Math.exp(-(tm % 0.2) * 7) : 0;
+          const note = f ? 0.18 * env * Math.sin(2 * Math.PI * f * tm) : 0;
+          const pad = 0.04 * Math.sin(2 * Math.PI * 98 * tm) * (0.6 + 0.4 * Math.sin(2 * Math.PI * 0.3 * tm));
+          d[i] = Math.max(-0.65, Math.min(0.65, kick * 0.32 + note + pad));
+        }
+        this._chaseB = b;
+      }
+      const src = c.createBufferSource(); src.buffer = this._chaseB; src.loop = true;
+      const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 1400;
+      const g = c.createGain(); g.gain.value = 0; g.gain.linearRampToValueAtTime(.15, this.t() + .28);
+      src.connect(fl); fl.connect(g); g.connect(this.master); src.start();
+      this._chase = { src, g };
+    } else if (this._chase) {
+      const tm = this.t(); this._chase.g.gain.setTargetAtTime(0, tm, .18);
+      try { this._chase.src.stop(tm + .6); } catch (e) {}
+      this._chase = null;
+    }
+  },
   animal(id) {
     if (id === 'cow') { this.tone(180, .7, { g: .2, type: 'sawtooth', slide: .55 }); this.tone(120, .85, { g: .14, type: 'square', slide: .6, at: .05 }); this.burst({ dur: .5, f: 200, q: .8, g: .16, type: 'lowpass' }); }
     else if (id === 'owl') { this.tone(420, .28, { g: .16, type: 'sine', slide: .75 }); this.tone(380, .32, { g: .16, type: 'sine', slide: .78, at: .38 }); }

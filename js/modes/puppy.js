@@ -6,6 +6,8 @@ import { heightAt } from '../world.js';
 import { M } from '../materials.js';
 import { iconURL } from '../icons.js';
 import { glowSprite } from '../pickups.js';
+import { bindPress } from '../ui.js';
+import { picto } from '../icons.js';
 
 const PUP = { x: -36, z: 70 }, VET = { x: -20, z: 96 }, PICK_R = 2.2, HOME_R = 3.2, HINT = 40;
 const $ = s => document.querySelector(s);
@@ -16,6 +18,27 @@ function arrowMesh(color = 0xff9ad2) {
   const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .95, depthWrite: false, side: THREE.DoubleSide, fog: false }));
   const g = new THREE.Group(); g.add(m); g.renderOrder = 4; return g;
 }
+
+function pawTex() {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const c = cv.getContext('2d');
+  c.fillStyle = '#ff9ad2'; c.beginPath(); c.arc(128, 128, 120, 0, 7); c.fill();
+  c.strokeStyle = '#161616'; c.lineWidth = 16; c.stroke();
+  c.fillStyle = '#161616'; picto(c, 'paw', 128, 128, 78);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; return tex;
+}
+function skyMark(color = 0xff9ad2) {
+  const g = new THREE.Group();
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(.28, .7, 32, 10, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .34, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide }));
+  beam.position.y = 16; g.add(beam); g.userData.beam = beam;
+  const balloon = new THREE.Mesh(new THREE.SphereGeometry(.55, 12, 10), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .92, fog: false }));
+  balloon.position.y = 9.2; g.add(balloon);
+  const string = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, 8.4, 6), new THREE.MeshBasicMaterial({ color: 0x161616, fog: false }));
+  string.position.y = 4.6; g.add(string);
+  const ico = new THREE.Sprite(new THREE.SpriteMaterial({ map: pawTex(), transparent: true, depthWrite: false, fog: false, sizeAttenuation: false }));
+  ico.scale.set(.12, .12, 1); ico.position.y = 9.2; ico.renderOrder = 6; g.add(ico); g.userData.ico = ico;
+  return g;
+}
+
 function makePuppy() {
   const g = new THREE.Group(), fur = M.wool(0x6b4220), dark = M.paint(0x3a2a18, .5), pink = M.paint(0xe8a090, .5), nose = M.paint(0x1a1a1a, .4), red = M.paint(0xc43a2c, .5);
   const add = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; g.add(m); return m; };
@@ -40,11 +63,15 @@ const puppy = {
     const root = this.root = new THREE.Group(); root.position.set(PUP.x, heightAt(PUP.x, PUP.z), PUP.z); ctx.scene.add(root);
     this.dog = makePuppy(); root.add(this.dog);
     this.glow = glowSprite('#ffb0d8', 1.6, .8); this.glow.position.y = .9; root.add(this.glow);
+    this.mark = skyMark(); this.mark.position.copy(root.position); this.mark.visible = true; ctx.scene.add(this.mark);
+    this.vetMark = skyMark(); this.vetMark.position.set(VET.x, heightAt(VET.x, VET.z), VET.z); this.vetMark.visible = false; ctx.scene.add(this.vetMark);
     this.arrow = arrowMesh(); this.arrow.visible = false; ctx.scene.add(this.arrow);
     this.vetGlow = glowSprite('#ffb0d8', 0, 0); this.vetGlow.position.set(VET.x, heightAt(VET.x, VET.z) + 2.2, VET.z); ctx.scene.add(this.vetGlow);
     const hud = this.hud = document.createElement('div'); hud.id = 'puphud';
-    hud.innerHTML = `<img class="pic" src="${iconURL('paw', { bg: '#ff9ad2', ring: '#161616', size: 160 })}" alt=""><i class="arr"></i>`;
+    hud.innerHTML = `<img class="pic" src="${iconURL('paw', { bg: '#ff9ad2', ring: '#161616', size: 160 })}" alt=""><i class="arr"></i><button class="x" aria-label="Stop helping the puppy"></button>`;
     document.body.appendChild(hud);
+    const xb = hud.querySelector('.x'); xb.innerHTML = `<img src="${iconURL('close', { col: '#fff', size: 96 })}" alt="">`;
+    bindPress(xb, () => this.cancel());
     ctx.puppy = this;
   },
   ready(ctx) {
@@ -61,7 +88,8 @@ const puppy = {
     this.ctx.Narrator.play('pup_intro', { prio: 5 });
   },
   finish(silent) {
-    this.state = 'done'; this.hud.classList.remove('on'); this.arrow.visible = false; this.vetGlow.scale.setScalar(0);
+    this.state = 'done'; this.hud.classList.remove('on'); this.arrow.visible = false; this.vetGlow.scale.setScalar(0); if (this.ctx.guide) this.ctx.guide.clear('puppy');
+    if (this.mark) this.mark.visible = false; if (this.vetMark) this.vetMark.visible = false;
     this.root.position.set(VET.x + .3, heightAt(VET.x + .3, VET.z - 2.3), VET.z - 2.3); this.root.rotation.y = Math.PI; this.root.visible = true; this.glow.visible = false;
     if (this.pin) { this.pin.style.left = (((-28) + 125) / 250) * 100 + '%'; this.pin.style.top = (((100) + 125) / 250) * 100 + '%'; this.pin.classList.add('home'); }
     if (!silent) {
@@ -73,9 +101,11 @@ const puppy = {
   },
   update(dt, ctx) {
     this.t += dt; this.wag(dt);
+    this.pulseMarks(ctx);
     if (this.state === 'wait') { // glow + occasional bark so the puppy is findable even before the spoken intro
       this.glow.material.opacity = .45 + .4 * Math.sin(this.t * 3);
       this.barkT -= dt; if (this.barkT <= 0 && ctx.realm === 'world') { const d = Math.hypot(ctx.hero.pos.x - PUP.x, ctx.hero.pos.z - PUP.z); if (d < 40) { ctx.Sfx.bark(); this.barkT = 3.5; } else this.barkT = 6; }
+      if (ctx.started && ctx.realm === 'world' && Math.hypot(ctx.hero.pos.x - PUP.x, ctx.hero.pos.z - PUP.z) < PICK_R) this.tryStart();
       return;
     }
     if (this.state === 'done') return;
@@ -112,12 +142,37 @@ const puppy = {
     }
   },
   wag(dt) { const t = this.dog.getObjectByName('tail'); if (t) t.rotation.x = Math.sin(this.t * 8) * .6; },
+  cancel() {
+    if (this.state !== 'seek' && this.state !== 'follow') return;
+    this.state = 'wait'; this.idle = 0; this.hud.classList.remove('on'); this.arrow.visible = false; if (this.ctx.guide) this.ctx.guide.clear('puppy');
+    this.vetGlow.scale.setScalar(0); if (this.vetMark) this.vetMark.visible = false;
+    if (this.pin) this.pin.classList.remove('home');
+    this.root.position.set(PUP.x, heightAt(PUP.x, PUP.z), PUP.z); this.root.rotation.y = 0; this.root.visible = true; this.glow.visible = true;
+    if (this.mark) { this.mark.visible = true; this.mark.position.copy(this.root.position); }
+    this.ctx.Narrator.play('pup_cancel', { prio: 6 });
+  },
+  // walk up or tap the puppy (or its balloon) to start / resume the mission
+  tryStart(fromTap) {
+    if (this.state === 'done' || this.ctx.save.puppy) return false;
+    if (this.state === 'wait') { this.start(); return true; }
+    return false;
+  },
+  pulseMarks(ctx) {
+    const bob = Math.sin(this.t * 2.2) * .25;
+    const place = (m, x, z, on) => {
+      if (!m) return; m.visible = !!on; if (!on) return;
+      m.position.set(x, heightAt(x, z), z);
+      m.userData.beam.material.opacity = .22 + .16 * Math.sin(this.t * 3);
+      if (m.userData.ico) { m.userData.ico.position.y = 9.2 + bob; const d = Math.hypot(ctx.hero.pos.x - x, ctx.hero.pos.z - z); m.userData.ico.scale.setScalar(Math.max(.07, Math.min(.18, .07 + d * .0012))); }
+    };
+    const seeking = this.state === 'wait' || this.state === 'seek';
+    const follow = this.state === 'follow';
+    place(this.mark, this.root.position.x, this.root.position.z, seeking || follow);
+    place(this.vetMark, VET.x, VET.z, follow);
+  },
   point(h, x, z, ctx) {
-    const y = heightAt(h.x, h.z);
-    this.arrow.visible = true; this.arrow.position.set(h.x + (x - h.x) * .16, y + .08, h.z + (z - h.z) * .16);
-    this.arrow.rotation.y = Math.atan2(x - h.x, z - h.z);
-    const ang = Math.atan2(x - h.x, z - h.z) - ctx.controls.yaw;
-    this.hud.querySelector('.arr').style.transform = `rotate(${ang}rad)`;
+    this.arrow.visible = false;
+    if (ctx.guide) ctx.guide.set('puppy', h, { x, z }, { color: 0xff9ad2, icon: 'paw' });
     this.hud.classList.add('on');
   },
 };

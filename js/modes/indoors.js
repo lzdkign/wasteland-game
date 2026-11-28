@@ -19,7 +19,7 @@ const indoors = {
     for (const b of this.list) { const sp = new THREE.Sprite(mat); sp.scale.setScalar(.75); sp.position.set(b.door.x, heightAt(b.door.x, b.door.z) + 2.75, b.door.z); scene.add(sp); b.sprite = sp; }
     this.lights = [0, 1].map(() => { const l = new THREE.PointLight(0xffe2b0, 0, 11, 1.4); l.userData.keep = true; scene.add(l); return l; });
     ctx.pointLights = this.lights;
-    this.crew = new Crew(scene, { x: 9000, z: 9000, face: 0 }); this.crew.fig.root.userData.keep = true; this.crew.fig.root.visible = false;
+    this.crew = new Crew(scene, { x: 9000, z: 9000, face: 0, indoor: true }); this.crew.fig.root.userData.keep = true; this.crew.fig.root.visible = false;
   },
   ready(ctx) { this.armed = true; },
   get inside() { return !!this.cur; },

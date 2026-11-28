@@ -39,8 +39,8 @@ h1 { font-weight: 800; letter-spacing: .12em; text-transform: uppercase; font-si
 #stick-knob { position: absolute; left: 50%; top: 50%; width: 66px; height: 66px; margin: -33px; border-radius: 50%; background: rgba(255,255,255,.88); box-shadow: 0 3px 10px rgba(0,0,0,.35); pointer-events: none; }
 #stick.active { background: rgba(255,255,255,.24); }
 
-#action { position: fixed; right: calc(26px + var(--safe-r)); bottom: calc(30px + var(--safe-b)); width: 124px; height: 124px; border-radius: 50%; padding: 24px; z-index: 11; box-shadow: 0 0 0 6px rgba(255,255,255,.85), 0 8px 24px rgba(0,0,0,.45); transform: scale(0); transition: transform .25s; }
-#action.on { transform: scale(1); }
+#action { position: fixed; right: calc(26px + var(--safe-r)); bottom: calc(30px + var(--safe-b)); width: 124px; height: 124px; border-radius: 50%; padding: 24px; z-index: 20; box-shadow: 0 0 0 6px rgba(255,255,255,.85), 0 8px 24px rgba(0,0,0,.45); transform: scale(0); transition: transform .25s; touch-action: manipulation; pointer-events: none; }
+#action.on { transform: scale(1); pointer-events: auto; }
 #action.on.pulse { animation: pulse .6s infinite; }
 #exit { position: fixed; top: calc(14px + var(--safe-t)); left: 50%; margin-left: -34px; width: 68px; height: 68px; border-radius: 50%; background: #d8342a; padding: 16px; z-index: 12; box-shadow: 0 4px 14px rgba(0,0,0,.4); display: none; }
 #exit.on { display: block; }
@@ -213,8 +213,18 @@ body:has(#bunkerov.on) #caption { z-index: 13; }
 #hidehud, #puphud { position: fixed; right: calc(16px + var(--safe-r)); top: calc(100px + var(--safe-t)); width: 86px; height: 86px; z-index: 12; display: none; pointer-events: none; }
 #hidehud.on, #puphud.on { display: block; }
 #hidehud .pic, #puphud .pic { width: 70px; height: 70px; margin: 8px auto 0; border-radius: 16px; background: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
-#hidehud .arr, #puphud .arr { position: absolute; left: 50%; top: 72px; width: 0; height: 0; margin-left: -12px; border: 12px solid transparent; border-top-color: #ffd21a; filter: drop-shadow(0 2px 2px #000); transform-origin: 12px -36px; }
-#puphud .arr { border-top-color: #ff9ad2; }
+#hidehud .arr, #puphud .arr { position: absolute; left: 50%; top: 78px; width: 0; height: 0; margin-left: -12px; border: 12px solid transparent; border-bottom-color: #ffd21a; filter: drop-shadow(0 2px 2px #000); transform-origin: 12px 12px; }
+#puphud .arr { border-bottom-color: #ff9ad2; }
+#puphud { pointer-events: none; }
+#puphud .x { pointer-events: auto; position: absolute; top: -10px; right: -10px; width: 36px; height: 36px; border-radius: 50%; background: #d8342a; padding: 8px; z-index: 13; box-shadow: 0 2px 8px rgba(0,0,0,.4); touch-action: manipulation; }
+#talkbub { position: fixed; left: 0; top: 0; z-index: 9; width: 54px; height: 40px; border-radius: 18px; background: #fff; border: 3px solid #161616; box-shadow: 0 4px 12px rgba(0,0,0,.35); pointer-events: none; display: none; }
+#talkbub.on { display: block; animation: bob 1s ease-in-out infinite; }
+#talkbub::before { content: ''; position: absolute; left: 11px; top: 13px; width: 8px; height: 8px; border-radius: 50%; background: #161616; box-shadow: 12px 0 #161616, 24px 0 #161616; }
+#talkbub::after { content: ''; position: absolute; left: 16px; bottom: -10px; border: 8px solid transparent; border-top-color: #fff; }
+#guideptr { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 14; pointer-events: none; display: none; }
+#guideptr.on { display: block; }
+#guideptr i { position: absolute; left: -16px; top: -22px; width: 0; height: 0; border: 16px solid transparent; border-bottom: 26px solid var(--c, #ffd21a); filter: drop-shadow(0 2px 4px #000); }
+#hidehud .arr, #puphud .arr { display: none; }
 #hidehud .ring { position: absolute; inset: 0; border-radius: 50%; border: 6px solid rgba(255,210,26,.25); background: conic-gradient(#ffd21a calc(var(--t, 1) * 360deg), rgba(20,18,14,.35) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px)); mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px)); }
 #hidehud.chase .ring { background: conic-gradient(#ff8a3d calc(var(--t, 1) * 360deg), rgba(20,18,14,.35) 0); }
 #vignette.night { background: radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(16,24,48,.5) 100%); opacity: .5 !important; }

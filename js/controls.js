@@ -53,7 +53,7 @@ export class Controls {
   }
   pup(e) {
     if (e.pointerId === this.stickId) { this.stickId = null; this.move.set(0, 0); this.knob.style.transform = ''; this.stick.classList.remove('active'); }
-    if (e.pointerId === this.lookId) { const tap = this.lp.moved < 10 && performance.now() - this.lp.t < 450; this.lookId = null; if (tap && this.onTap) this.onTap(e.clientX, e.clientY); }
+    if (e.pointerId === this.lookId) { const tap = this.lp.moved < 10 && performance.now() - this.lp.t < 450; this.lookId = null; if (tap) { if (this.onTap) this.onTap(e.clientX, e.clientY); else if (this.onWorldTap) this.onWorldTap(e.clientX, e.clientY); } }
   }
   // desired hero velocity (world x,z) from joystick/keys, relative to where the camera looks
   wish() {

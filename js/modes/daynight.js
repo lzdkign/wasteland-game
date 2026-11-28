@@ -3,6 +3,7 @@
 // world lighting so it can also fold in the radiation-storm tint and Firefly Meadow dusk.
 import * as THREE from 'three';
 import { iconURL } from '../icons.js';
+import { bindPress } from '../ui.js';
 
 const DAY = 180, DUSK = 22, NIGHT = 120, DAWN = 22, CYCLE = DAY + DUSK + NIGHT + DAWN;
 const MOON = new THREE.Color(0xb8c8e8), STORM = new THREE.Color(0x3d8a3a), DUSKCOL = new THREE.Color(0x5c3a22);
@@ -16,7 +17,7 @@ const daynight = {
     const fill = this.fill = new THREE.HemisphereLight(0xc8d8ff, 0x3a3a48, 0); fill.userData.keep = true; ctx.scene.add(fill);
     const btn = this.btn = document.createElement('button'); btn.id = 'flashbtn'; btn.setAttribute('aria-label', 'Flashlight');
     btn.innerHTML = `<img src="${iconURL('flashlight', { col: '#161616' })}" alt="">`; document.body.appendChild(btn);
-    btn.onclick = () => this.toggle();
+    bindPress(btn, () => this.toggle());
     ctx.daynight = this;
   },
   // 0 = noon, 1 = midnight. dusk 180-202, night 202-322, dawn 322-344

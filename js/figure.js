@@ -66,12 +66,43 @@ function fullFaceMask(a, { canisters = 'chin', lens = 'clear', body = M.rubber(0
 function hoseTo(g, a, b, r) { const mid = a.clone().lerp(b, .5); mid.z += .05; g.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a, mid, b]), 20, r, 8), M.rubber(0x111111, .5))); }
 
 function encapHelmet(a, mat) {
-  const g = new THREE.Group(), R = a.R, C = a.C.clone().add(V3(0, -R * .05, -R * .1));
-  windowSphere(g, C, [R * 1.8, R * 1.95, R * 1.85], .95, .62, 1.78, 2.25, mat, M.visor());
-  // breathing apparatus inside the suit makes the back bulge
-  const hump = mesh(new THREE.SphereGeometry(1, 24, 16), mat); hump.scale.set(R * 1.7, R * 2.6, R * 1.1); hump.position.set(C.x, C.y - R * 3.3, a.backZ - R * .55); g.add(hump);
-  for (const sx of [-1, 1]) g.add(mesh(new THREE.CylinderGeometry(R * .14, R * .14, R * .08, 16), M.paint(0x333333, .5), C.x + sx * R * 1.55, C.y - R * 1.2, C.z + R * .6));
+  const g = new THREE.Group(), R = a.R, C = a.C.clone().add(V3(0, -R * .02, -R * .08));
+  // large clear face shield
+  windowSphere(g, C, [R * 1.92, R * 2.08, R * 2.0], 1.05, .48, 2.02, 2.28, mat, M.visor(.2));
+  const rim = mesh(new THREE.TorusGeometry(R * 1.02, R * .07, 8, 24, Math.PI * 1.2), M.rubber(0x2a2a28, .4));
+  rim.rotation.x = .2; rim.position.set(C.x, C.y - R * .02, C.z + R * .92); g.add(rim);
+  const collar = mesh(new THREE.TorusGeometry(R * 1.12, R * .1, 8, 20), M.rubber(0x2a2a28, .45), C.x, C.y - R * 1.85, C.z); collar.rotation.x = Math.PI / 2; g.add(collar);
   return g;
+}
+function encapScba(a, mat) {
+  const g = new THREE.Group(), R = a.R, x = a.C.x, y = a.C.y - R * 3.4, z = a.backZ - R * .72;
+  for (const sx of [-.55, .55]) g.add(mesh(new THREE.CapsuleGeometry(R * .7, R * 2.0, 6, 12), mat, x + sx * R * .82, y, z));
+  g.add(mesh(new THREE.SphereGeometry(R * .38, 12, 10), mat, x, y + R * 1.45, z));
+  const hose = mesh(new THREE.TorusGeometry(R * .85, R * .11, 6, 12, Math.PI), M.rubber(0x222222, .5));
+  hose.rotation.set(Math.PI / 2, 0, .2); hose.position.set(x + R * .85, y + R * 2.1, z + R * .25); g.add(hose);
+  return g;
+}
+function chemTape(f) {
+  const J = f.rig.J, k = f.a.k, tape = M.paint(0xf0e3a0, .48), dark = M.paint(0x5a4a18, .5);
+  const ring = (bone, px, py, pz, r, h) => {
+    const g = new THREE.Group();
+    g.add(mesh(new THREE.CylinderGeometry(r, r, h, 14, 1, true), tape));
+    const t1 = mesh(new THREE.TorusGeometry(r, h * .12, 6, 14), dark, 0, h * .42, 0); t1.rotation.x = Math.PI / 2; g.add(t1);
+    const t2 = mesh(new THREE.TorusGeometry(r, h * .12, 6, 14), dark, 0, -h * .42, 0); t2.rotation.x = Math.PI / 2; g.add(t2);
+    g.position.set(px, py, pz); f.gear(bone, g);
+  };
+  const wr = .05 * k + .012;
+  ring('wrL', J.wrL.x, J.wrL.y + .018 * k, J.wrL.z, wr, .028 * k);
+  ring('wrR', J.wrR.x, J.wrR.y + .018 * k, J.wrR.z, wr, .028 * k);
+  const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: a.y * .35 + b.y * .65, z: (a.z + b.z) / 2 });
+  const l = mid(J.knL, J.anL), r = mid(J.knR, J.anR), an = .072 * k + .02;
+  ring('knL', l.x, l.y, l.z, an, .032 * k); ring('knR', r.x, r.y, r.z, an, .032 * k);
+}
+function suitSeams(f) {
+  const J = f.rig.J, k = f.a.k, trim = M.rubber(0x2c2a24, .4);
+  f.gear('chest', mesh(new THREE.BoxGeometry(.018 * k, .42 * k, .03 * k), trim, J.chest.x, J.chest.y - .08 * k, J.chest.z + .12 * k));
+  const belt = mesh(new THREE.TorusGeometry(.16 * k, .012 * k, 6, 18), trim, J.pelvis.x, J.pelvis.y + .02 * k, J.pelvis.z);
+  belt.rotation.x = Math.PI / 2; f.gear('pelvis', belt);
 }
 function scbaTank(a, J) {
   const g = new THREE.Group(), k = a.k, x = J.chest.x, y = J.chest.y - .02 * k, z = a.backZ - .085 * k;
@@ -122,11 +153,17 @@ const DRESS = {
     return { hide: ['clothes', 'shoes', 'hair'] };
   },
   A(f, col = 0xf3c300) {
-    const mat = M.coated(col, .3);
-    f.shell(['clothes'], ['body', 'upper', 'fore', 'leg'], .036, mat, 'A1' + col, { fore: .03 }, 8); f.shell(['body'], ['upper', 'fore', 'leg', 'body', 'neck'], .04, mat, 'A2' + col, { fore: .034, neck: .05 });
-    f.shell(['body'], ['hand'], .014, M.rubber(0x34552a, .55), 'A3'); f.boots(M.rubber(0x161616), 'A', .042);
+    const boy = f.kind === 'eli';
+    const mat = M.coated(col, boy ? .26 : .28, .55);
+    const o1 = boy ? .042 : .036, o2 = boy ? .046 : .04;
+    f.shell(['clothes'], ['body', 'upper', 'fore', 'leg'], o1, mat, 'A1v2' + col, { fore: .034 }, 8);
+    f.shell(['body'], ['upper', 'fore', 'leg', 'body', 'neck'], o2, mat, 'A2v2' + col, { fore: .038, neck: .055 });
+    f.shell(['body'], ['hand'], boy ? .016 : .014, M.rubber(0x34552a, .5), 'A3v2');
+    f.boots(M.rubber(0x161616), 'Av2', boy ? .048 : .042);
     f.gear('chest', encapHelmet(f.a, mat));
-    return { hide: ['clothes', 'shoes'] };
+    f.gear('chest', encapScba(f.a, mat));
+    chemTape(f); suitSeams(f);
+    return { hide: ['clothes', 'shoes', 'hair'] };
   },
   plague(f) {
     const mat = M.leather(0x1c1a19);

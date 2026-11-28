@@ -12,6 +12,7 @@ import { Narrator, Sfx } from './audio.js';
 import { UI } from './ui.js';
 import { Voice } from './voice.js';
 import { iconURL } from './icons.js';
+import { Guide } from './guide.js';
 
 const $ = s => document.querySelector(s);
 const Q = new URLSearchParams(location.search);
@@ -45,7 +46,7 @@ const ctx = {
   makeCrew: (o) => crews.push(new Crew(scene, o)),
   get started() { return started; }, get activeGame() { return activeGame; }, get area() { return area; }, get overlay() { return overlayOpen(); },
   travel: (x, z) => api.travel(x, z),
-  get camera() { return camera; }, controls, get light() { return light; }, get grass() { return grass; }, get thumbs() { return thumbs; }, S, get api() { return api; }, get GAMES() { return GAMES; }, get infected() { return infected; }, get crews() { return crews; },
+  get camera() { return camera; }, controls, get light() { return light; }, get grass() { return grass; }, get thumbs() { return thumbs; }, S, get api() { return api; }, get GAMES() { return GAMES; }, get infected() { return infected; }, get crews() { return crews; }, get hunt() { return MODES.find(m => m.id === 'hunt'); },
   // realms: 'world' (open wasteland) or a mode's own place far away (building interiors, the deep dark grass)
   realm: 'world', realmOwner: null,
   setOutdoors(v) {
@@ -75,7 +76,9 @@ async function build() {
   for (const g of gates) g.open(false);
   for (const p of [{ x: -64, z: 20, roam: 8 }, { x: -76, z: 32, roam: 4 }, { x: -6, z: 4, roam: 7 }, { x: 8, z: -14, roam: 4 }, { x: 56, z: 28, roam: 5 }]) infected.push(new Infected(scene, p));
   for (const g of GAMES) g.build(ctx);
+  ctx.makeCrew({ x: -19.2, z: 93.6, face: Math.PI * .35, color: 0x7ec8c4, vet: true });
   for (const m of MODES) m.build(ctx);
+  Guide.build(ctx);
   await step('Suits', .86);
   photoBooth();
   UI.init(api); UI.buildWardrobe(thumbs);
@@ -173,6 +176,7 @@ function loop() {
   for (const g of gates) g.update(dt);
   zones(dt); closets(dt); people(dt); games(dt);
   for (const m of MODES) m.update(dt, ctx);
+  if (ctx.guide) ctx.guide.present(dt, ctx);
   renderer.render(scene, camera);
   // adaptive resolution for phones
   fpsAcc += dt; fpsN++; fpsT += dt;
@@ -180,7 +184,7 @@ function loop() {
 }
 
 function zones(dt) {
-  if (ctx.realm !== 'world') { UI.bubble(false); return; }
+  if (ctx.realm !== 'world') { UI.bubble(false); if (ctx.guide) ctx.guide.clear('closet'); return; }
   const p = hero.pos, z = zoneAt(p.x, p.z);
   // atmosphere: deeper = foggier, greener, darker, a low hum under the wind
   const dp = depthAt(p.x, p.z); S.depth += (dp - S.depth) * (1 - Math.exp(-dt * 1.2)); const k = S.depth;
@@ -208,7 +212,9 @@ function zones(dt) {
   if (bubble) {
     const v = new THREE.Vector3().copy(bubble.crew.pos).add(new THREE.Vector3(0, 2.25, 0)).project(camera);
     UI.bubble(v.z < 1, (v.x * .5 + .5) * innerWidth, (-v.y * .5 + .5) * innerHeight, thumbs[bubble.r.id], bubble.r.color);
-  } else UI.bubble(false);
+    const c = (area.closets || []).find(cl => cl.ring === bubble.r);
+    if (c && ctx.guide) ctx.guide.set('closet', p, c.front || c.inside, { color: 0xf4d21b, icon: 'hanger' });
+  } else { UI.bubble(false); if (ctx.guide) ctx.guide.clear('closet'); }
 }
 
 // changing closets at the front of each area: walk inside and you change into the suit that area needs
@@ -230,21 +236,70 @@ function closets(dt) {
 }
 
 function people(dt) {
-  if (ctx.realm !== 'world') return;
-  const p = hero.pos;
-  for (const c of crews) { const d = c.pos.distanceTo(camera.position); c.fig.root.visible = d < 60; if (d < 60) c.update(dt, p); }
+  const p = hero.pos, chasing = ctx.danger && ctx.danger.kind === 'chase' && ctx.danger.state !== 'idle';
+  if (ctx.realm === 'world') {
+    for (const c of crews) { const d = c.pos.distanceTo(camera.position); c.fig.root.visible = d < 60; if (d < 60) c.update(dt, p); }
+  }
   let closest = 1e9;
-  for (const z of infected) { const d = z.pos.distanceTo(camera.position); z.fig.root.visible = d < 48; if (d > 48) continue; const hd = z.update(dt, p); closest = Math.min(closest, hd); }
+  if (ctx.realm === 'world') {
+    for (const z of infected) {
+      const d = z.pos.distanceTo(camera.position); z.fig.root.visible = d < 48;
+      if (d > 48 && !z.pursue) continue;
+      const hd = z.update(dt, p); closest = Math.min(closest, hd);
+    }
+  }
+  if (ctx.realm === 'world') updateTalkBubbles();
   if (!started) return;
+  if (ctx.realm !== 'world') return;
   if (closest < 16 && S.t - S.zombieSaid > 180) { S.zombieSaid = S.t; Narrator.play('zombie_near', { prio: 2, queue: true }); }
-  if (closest < 2.8) {
+  if (closest < 2.8 && !chasing) {
     if (hero.level >= 3) { if (S.t - S.safeSaid > 60) { S.safeSaid = S.t; Narrator.play('safe_suit', { prio: 4 }); } }
     else if (!S.infected) { S.exposure += dt; if (S.exposure > 1.2) { S.infected = true; S.remind = 0; Narrator.play('infected', { prio: 7 }); Sfx.tone(220, .8, { g: .12, slide: .5 }); } }
-  } else S.exposure = Math.max(0, S.exposure - dt * .5);
+  } else if (!chasing) S.exposure = Math.max(0, S.exposure - dt * .5);
   if (S.infected) {
+    if ((S.infectHold || 0) > S.t) return;
     S.remind += dt; if (S.remind > 45) { S.remind = 0; Narrator.play('infected_remind', { prio: 3 }); }
     const m = area.medic; if (Math.hypot(p.x - m.x, p.z - m.z) < m.r) { S.infected = false; Narrator.play('cured', { prio: 7 }); Sfx.chime(); UI.celebrate(); }
   }
+}
+
+function everyone() {
+  const list = crews.slice();
+  const ind = MODES.find(m => m.id === 'indoors');
+  if (ctx.realm !== 'world' && ind && ind.crew && ind.crew.fig.root.visible) list.push(ind.crew);
+  return list;
+}
+function updateTalkBubbles() {
+  const talking = everyone().find(c => c.talkT > 0 && c.fig.root.visible);
+  if (!talking) { UI.talkBub(false); return; }
+  const v = new THREE.Vector3().copy(talking.pos).add(new THREE.Vector3(0, 2.15, 0)).project(camera);
+  UI.talkBub(v.z < 1, (v.x * .5 + .5) * innerWidth, (-v.y * .5 + .5) * innerHeight);
+}
+function tryTalk(sx, sy) {
+  if (!started || overlayOpen() || activeGame) return false;
+  // puppy tap-to-start / resume
+  const pup = MODES.find(m => m.id === 'puppy');
+  if (pup && ctx.realm === 'world' && (pup.state === 'wait' || pup.state === 'seek')) {
+    const pr = pup.root.position, v = new THREE.Vector3(pr.x, pr.y + 1.2, pr.z).project(camera);
+    if (v.z < 1) {
+      const px = (v.x * .5 + .5) * innerWidth, py = (-v.y * .5 + .5) * innerHeight;
+      const pd = Math.hypot(hero.pos.x - pr.x, hero.pos.z - pr.z);
+      if (pd < 18 && Math.hypot(sx - px, sy - py) < 96 + Math.max(0, 8 - pd) * 8) { pup.tryStart(true) || (pup.state === 'seek' ? true : false); if (pup.state !== 'wait') return true; }
+    }
+  }
+  let best = null, bd = 1e9;
+  const tmp = new THREE.Vector3();
+  for (const c of everyone()) {
+    if (!c.fig.root.visible) continue;
+    const d = Math.hypot(hero.pos.x - c.pos.x, hero.pos.z - c.pos.z);
+    if (d > 18) continue;
+    tmp.copy(c.pos).add(new THREE.Vector3(0, 1.55, 0)).project(camera);
+    if (tmp.z > 1) continue;
+    const px = (tmp.x * .5 + .5) * innerWidth, py = (-tmp.y * .5 + .5) * innerHeight;
+    const hit = Math.hypot(sx - px, sy - py), r = 90 + Math.max(0, 8 - d) * 8;
+    if (hit < r && hit < bd) { bd = hit; best = c; }
+  }
+  if (!best) return false; best.talk(ctx); return true;
 }
 
 function games(dt) {
@@ -259,13 +314,18 @@ function games(dt) {
       if (!S.near[g.id]) { S.near[g.id] = true; if (g.soon) g.start(ctx); else Narrator.play(g.narr, { prio: 3 }); }
     } else if (d > g.radius + 4) S.near[g.id] = false;
   }
+  const hunt = MODES.find(m => m.id === 'hunt');
+  const nearHunt = hunt && Math.hypot(p.x + 3.5, p.z - 83.5) < 3.2;
   const ward = nearWardrobe();
-  if (offer && !offer.soon) UI.setAction({ icon: 'play', color: offer.color, onTap: () => { if (offer.start(ctx)) activeGame = offer; } });
-  else if (ward) { UI.setAction({ icon: 'hanger', color: '#f4d21b', onTap: () => api.openWardrobe() }); if (!S.nearWard) { S.nearWard = true; $('#suitbtn').classList.add('pulse'); } }
+  const play = (fn) => () => { Narrator.unlock(); Sfx.unlock(); if (activeGame) return; UI.clearAction(); fn(); };
+  if (offer && !offer.soon) UI.setAction({ icon: 'play', color: offer.color, onTap: play(() => { if (offer.start(ctx)) activeGame = offer; }) });
+  else if (nearHunt) UI.setAction({ icon: 'magnifier', color: '#ff8a3d', onTap: play(() => hunt.menu()) });
+  else if (ward) { UI.setAction({ icon: 'hanger', color: '#f4d21b', onTap: play(() => api.openWardrobe()) }); if (!S.nearWard) { S.nearWard = true; $('#suitbtn').classList.add('pulse'); } }
   else { UI.clearAction(); if (S.nearWard) { S.nearWard = false; $('#suitbtn').classList.remove('pulse'); } }
 }
 
 // ---------- start ----------
+controls.onWorldTap = (x, y) => tryTalk(x, y);
 $('#enter').addEventListener('click', () => {
   Narrator.unlock(); Sfx.unlock(); started = true;
   $('#intro').classList.add('gone'); setTimeout(() => $('#intro').remove(), 900);
@@ -278,6 +338,9 @@ window.__game = {
   get hero() { return hero; }, controls, camera, scene, UI, api, GAMES, S, get crews() { return crews; }, get infected() { return infected; },
   teleport(x, z, h = 0) { hero.place(x, z, h); controls.snapBehind(h); grass.update(0, hero.pos); },
   wear: (id) => wear(id, true), start() { $('#enter').click(); },
+  tapPlay() { if (UI._act) UI._act(); },
+  pump(dt = 0.05) { people(dt); games(dt); zones(dt); for (const z of infected) z.update(dt, hero.pos); if (ctx.guide) ctx.guide.present(dt, ctx); },
+  talkTo(who) { const list = crews.slice(); const ind = MODES.find(m => m.id === 'indoors'); if (ind && ind.crew) list.push(ind.crew); const c = typeof who === 'string' ? list.find(x => who === 'medic' ? x.medic : who === 'vet' ? x.vet : who === 'indoor' ? x.indoor : x.ring && x.ring.id === who) : who; return c ? c.talk(ctx) : null; },
   startGame(id) { const g = GAMES.find(g => g.id === id); if (g.start(ctx)) activeGame = g; return g; },
-  get active() { return activeGame; }, MODES, get hunt() { return MODES.find(m => m.id === 'hunt'); }, get indoors() { return MODES.find(m => m.id === 'indoors'); }, get deep() { return MODES.find(m => m.id === 'deep'); }, get danger() { return MODES.find(m => m.id === 'danger'); }, get puppy() { return MODES.find(m => m.id === 'puppy'); }, get ranks() { return MODES.find(m => m.id === 'ranks'); }, get daynight() { return MODES.find(m => m.id === 'daynight'); }, ctx, get info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, dpr: renderer.getPixelRatio() }; }, dig() { activeGame && activeGame.dig && activeGame.dig(ctx); },
+  get active() { return activeGame; }, MODES, get hunt() { return MODES.find(m => m.id === 'hunt'); }, get indoors() { return MODES.find(m => m.id === 'indoors'); }, get deep() { return MODES.find(m => m.id === 'deep'); }, get danger() { return MODES.find(m => m.id === 'danger'); }, get puppy() { return MODES.find(m => m.id === 'puppy'); }, get ranks() { return MODES.find(m => m.id === 'ranks'); }, get daynight() { return MODES.find(m => m.id === 'daynight'); }, get guide() { return ctx.guide; }, ctx, get info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, dpr: renderer.getPixelRatio() }; }, dig() { activeGame && activeGame.dig && activeGame.dig(ctx); },
 };

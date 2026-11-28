@@ -47,7 +47,7 @@ export function build(scene, ctx) {
     signs.add(x, z, { ry: R() * 6.28, kind: R() < .4 ? 'tri' : 'sq', lean: .25 + dp * .3, R, h: 1.1 + R() * .5 });
   }
   for (const r of RINGS) for (const sx of [-1, 1]) signs.add(r.gate[0] + sx * 5.5, r.gate[1] + 3.5, { ry: 0, kind: 'sq', R, lean: .08, h: 1.6, s: .7 });
-  signs.finish(scene);
+  signs.finish(scene); if (ctx) ctx.rads = signs.spots;
   // props
   const P = [
     ['barrel_03', 14], ['rusted_wheel_rim_01', 8], ['metal_jerrycan', 8], ['wooden_crate_02', 6], ['propane_tank', 5], ['dead_tree_trunk', 10], ['dead_quiver_trunk', 8], ['concrete_road_barrier', 10],
