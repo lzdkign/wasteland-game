@@ -126,7 +126,6 @@ export const SUITS = [
   { id: 'ww1', level: 0, name: 'WWI gas mask', icon: '#6b6a45', hist: true },
   { id: 'cold', level: 0, name: 'Cold War suit', icon: '#5b6355', hist: true },
   { id: 'cher', level: 0, name: 'Chernobyl worker', icon: '#eeeeea', hist: true },
-  { id: 'P', level: 0, name: 'Pajamas', icon: '#7eb3e0', home: true },
 ];
 export const SUIT = Object.fromEntries(SUITS.map(s => [s.id, s]));
 
@@ -135,15 +134,6 @@ const DRESS = {
     const mat = M.canvas(0x9a8350);
     f.shell(['clothes'], ['body', 'upper', 'fore', 'leg'], .011, mat, 'D1'); f.shell(['body'], ['upper', 'fore', 'leg', 'body'], .014, mat, 'D2');
     f.shell(['body'], ['hand'], .005, M.leather(0x6b4f2e), 'D3'); f.boots(M.rubber(0x151515), 'D');
-    return { hide: ['clothes', 'shoes'] };
-  },
-  P(f) {
-    // cozy pajamas: soft blue top, darker pants, slippers — hair stays out, no helmet
-    const top = M.canvas(0x8ec4ee), pant = M.canvas(0x3d5f8f), slip = M.rubber(0x6a3e28);
-    f.shell(['clothes'], ['body', 'upper', 'fore'], .014, top, 'P1');
-    f.shell(['clothes'], ['leg'], .014, pant, 'P2');
-    f.shell(['body'], ['hand'], .005, M.leather(0xe3b089), 'P3');
-    f.boots(slip, 'P');
     return { hide: ['clothes', 'shoes'] };
   },
   C(f) {

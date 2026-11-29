@@ -177,10 +177,22 @@ export const Sfx = {
       this._radio = null;
     }
   },
-  snore() { this.tone(140, .5, { g: .1, type: 'sine', slide: .7 }); this.tone(120, .7, { g: .08, type: 'sine', slide: .6, at: .45 }); this.burst({ dur: .4, f: 200, q: .6, g: .06, type: 'lowpass', at: .1 }); },
-  lullaby() { [392, 440, 392, 349, 329, 349, 392].forEach((f, i) => this.tone(f, .45, { g: .07, at: i * .4, type: 'sine' })); },
-  crunch() { this.burst({ dur: .12, f: 1800, q: 1.2, g: .2, type: 'bandpass' }); this.burst({ dur: .1, f: 900, q: .8, g: .14, type: 'highpass', at: .08 }); this.burst({ dur: .08, f: 2400, q: 1, g: .1, at: .16 }); },
-  slurp() { this.tone(320, .35, { g: .1, type: 'sine', slide: .55 }); this.tone(260, .4, { g: .08, type: 'sine', slide: .5, at: .2 }); this.burst({ dur: .3, f: 400, q: .7, g: .08, type: 'lowpass' }); },
+  // ---- v0.14 lab sounds ----
+  fizz(dur = 1.4) { for (let i = 0; i < 14; i++) this.burst({ dur: .05 + Math.random() * .06, f: 2500 + Math.random() * 3500, q: 2, g: .07, at: Math.random() * dur }); this.burst({ dur, f: 5000, q: .4, g: .04, type: 'highpass' }); },
+  bloop() { this.tone(240 + Math.random() * 80, .18, { g: .14, slide: 2.2 }); },
+  pour() { this.burst({ dur: .5, f: 1200, q: .6, g: .09, type: 'bandpass' }); this.tone(500, .4, { g: .03, slide: 1.4 }); },
+  foam() { this.burst({ dur: 1.2, f: 700, q: .5, g: .14, type: 'lowpass' }); for (let i = 0; i < 6; i++) this.bloop && this.tone(200 + i * 40, .15, { g: .08, slide: 2, at: .15 * i }); },
+  boom() { this.burst({ dur: .9, f: 160, q: .5, g: .7, type: 'lowpass' }); this.burst({ dur: .35, f: 900, q: .5, g: .35, type: 'bandpass' }); this.tone(70, .8, { g: .5, slide: .4 }); this.tone(400, .25, { g: .08, type: 'square', slide: .3, at: .5 }); this.tone(300, .3, { g: .07, type: 'square', slide: .3, at: .75 }); },
+  zap(dur = 1.6) { for (let i = 0; i < 18; i++) this.burst({ dur: .03 + Math.random() * .05, f: 3000 + Math.random() * 4000, q: 3, g: .16, at: Math.random() * dur }); this.tone(60, dur, { g: .07, type: 'sawtooth' }); this.tone(120, dur, { g: .05, type: 'square' }); },
+  sparkle() { [1319, 1568, 2093, 1760].forEach((f, i) => this.tone(f, .25, { g: .07, at: i * .07 })); },
+  beep(f = 880) { this.tone(f, .12, { g: .12, type: 'square' }); },
+  knock() { this.burst({ dur: .06, f: 900, q: 2, g: .4 }); this.burst({ dur: .06, f: 900, q: 2, g: .35, at: .18 }); },
+  crank() { this.burst({ dur: .08, f: 1500, q: 4, g: .2 }); this.burst({ dur: .08, f: 1300, q: 4, g: .18, at: .12 }); this.tone(160, .3, { g: .05, type: 'sawtooth', slide: 1.3 }); },
+  labHum(on) {
+    if (!this.ctx) return;
+    if (on && !this._hum) { const o = this.ctx.createOscillator(), o2 = this.ctx.createOscillator(), g = this.ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = 60; o2.type = 'sine'; o2.frequency.value = 120; g.gain.value = 0; o.connect(g); o2.connect(g); g.connect(this.master); o.start(); o2.start(); g.gain.linearRampToValueAtTime(.025, this.t() + 1); this._hum = { o, o2, g }; }
+    else if (!on && this._hum) { const h = this._hum; this._hum = null; h.g.gain.linearRampToValueAtTime(0, this.t() + .5); setTimeout(() => { try { h.o.stop(); h.o2.stop(); } catch (e) {} }, 700); }
+  },
   geiger(heat) {
     // heat 0..1 — faster clicks when hotter; silent when put away (don't call)
     if (!this.ctx || heat <= 0) return;

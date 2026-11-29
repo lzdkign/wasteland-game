@@ -66,7 +66,6 @@ export const UI = {
   buildWardrobe(thumbs) {
     const g = $('#wardrobe .grid'); g.innerHTML = '';
     for (const s of SUITS) {
-      if (s.id === 'P') continue;
       const b = document.createElement('button'); b.className = 'card' + (s.hist ? ' hist' : ''); b.dataset.id = s.id;
       b.innerHTML = `<div class="pic" style="background-image:url(${thumbs[s.id]})"></div><div class="badge" style="background:${s.icon}">${s.hist ? img('clock', { col: '#fff', size: 96 }) : `<span>${s.id}</span>`}</div>`;
       b.onclick = () => this.api.wear(s.id); g.appendChild(b);

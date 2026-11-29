@@ -19,7 +19,7 @@ export const WORDS = [
   { id: 'soup', t: 'SOUP', x: -14, z: 88.8 },
   { id: 'hide', t: 'HIDE', x: 1.5, z: 71.5 },
   { id: 'home', t: 'HOME', x: -3.2, z: 96 },
-  { id: 'bunk', t: 'BUNK', x: -46, z: -25 },
+  { id: 'lab', t: 'LAB', x: -44.2, z: -27.2 },
 ];
 
 function wordTex(text) {

@@ -90,10 +90,10 @@ ok('running straight to the hide escapes the chase', (ran.state === 'hide' || ra
 await E(() => { const d = window.__game.danger; if (d.state === 'hide') d.age = 6; }); await tick(8);
 { const t0 = Date.now(); while (Date.now() - t0 < 4000 && (await E(() => window.__game.danger.state)) !== 'idle') await W(150); }
 const afterHide = await E(() => ({ state: window.__game.danger.state, cool: +window.__game.danger.cool.toFixed(1), music: !!window.__game.ctx.Sfx._chase && window.__game.ctx.Sfx._chase.g.gain.value > 0.02 }));
-ok('after a hide, a ~40 s cooldown is running and the music faded', afterHide.state === 'idle' && afterHide.cool > 5, JSON.stringify(afterHide));
+ok('after a hide: back to idle, NO cooldown (v0.14)', afterHide.state === 'idle' && afterHide.cool <= 0, JSON.stringify(afterHide));
 await goWorld();
 await E(() => { window.__game.danger.auto = true; window.__game.danger.wait = 9999; const z = window.__game.ctx.infected[0].pos; window.__game.teleport(z.x + 2.3, z.z, 0); }); await tick(12); await W(200);
-ok('cooldown blocks an instant re-trigger', await E(() => window.__game.danger.state === 'idle' && window.__game.danger.kind == null));
+ok('walking right back up to a zombie re-triggers a chase (v0.14: every time)', await E(() => window.__game.danger.kind === 'chase' && (window.__game.danger.state === 'warn' || window.__game.danger.state === 'active')));
 
 // idling next to a zombie after the grace is caught, wakes infected at the medic
 await E(() => { const d = window.__game.danger; d.stop(); d.auto = false; d.cool = 0; window.__game.ctx.S.infected = false; window.__game.UI.fade(false); window.__game.ctx.Narrator.stop(); const z = window.__game.ctx.infected[0].pos; window.__game.teleport(z.x + 2.3, z.z, 0); d.start('chase'); });

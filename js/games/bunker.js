@@ -1,14 +1,15 @@
 // BUNKER BUTTONS (working): the old bunker door is locked by a button panel. Simon-style memory game for kids who
 // can't read: 4 big buttons (red star, blue circle, yellow triangle, green heart), each with its own sound. The panel
 // plays a light-and-sound pattern; the child copies it. 5 rounds (2,3,4,4,5 presses). Mistakes are gentle: "watch again".
-// Win -> the bunker door opens, celebration, points into the star counter.
+// Win -> the bunker door opens, celebration, points into the star counter. After that the door stays open and
+// leads down into the old meltdown lab (games/lab.js): a wide walk-in zone, a door button, or a tap on the door.
 import * as THREE from 'three';
 import { beacon } from './marker.js';
 import { heightAt, world } from '../world.js';
 import { M } from '../materials.js';
 import { iconURL } from '../icons.js';
 import { HINT_T } from './easy.js';
-import { BunkerHome } from './bunkerRoom.js';
+import { BunkerLab } from './lab.js';
 
 const pos = { x: -48, z: -28 };
 const BTN = [
@@ -50,8 +51,8 @@ export default {
     const lamp = new THREE.Mesh(new THREE.SphereGeometry(.07, 12, 8), new THREE.MeshStandardMaterial({ color: 0x220000, emissive: 0xff3322, emissiveIntensity: 1.5 })); lamp.position.set(1.7, 2.08, 2.1); g.add(lamp); this.lamp = lamp.material;
     world.addBox(x, z, 2.6, 2.1, .5);
     // world position of the doorway (group is rotated)
-    const ry = .5; this.doorWorld = { x: x + Math.sin(ry) * 2.25, z: z + Math.cos(ry) * 2.25 };
-    this.home = BunkerHome; BunkerHome.build(ctx);
+    const ry = .5; this.c0 = { x, z, ry }; this.doorWorld = { x: x + Math.sin(ry) * 2.25, z: z + Math.cos(ry) * 2.25 };
+    this.lab = BunkerLab; BunkerLab.build(ctx); this.armed = true;
     if (ctx.save.bunkerOpen) { this.opening = 1; this.door.position.x = -1.5; this.warm.emissiveIntensity = 1.6; this.lamp.emissive.setHex(0x33ff55); }
     // the panel overlay (big touch buttons)
     const ov = this.ov = document.createElement('div'); ov.id = 'bunkerov';
@@ -62,6 +63,28 @@ export default {
     ov.querySelector('.bk-panel').style.backgroundImage = `url(${plateURL()})`;
     this.els = [...ov.querySelectorAll('.bk-btn')];
     this.els.forEach((el, i) => el.addEventListener('pointerdown', e => { e.preventDefault(); this.press(i); }));
+  },
+  // door helpers (bunker-local coords: +z is out of the door, wall face at z = 2.1)
+  local(p) { const c = this.c0, dx = p.x - c.x, dz = p.z - c.z, co = Math.cos(c.ry), si = Math.sin(c.ry); return { lx: dx * co - dz * si, lz: dx * si + dz * co }; },
+  toWorld(lx, lz) { const c = this.c0, co = Math.cos(c.ry), si = Math.sin(c.ry); return { x: c.x + lx * co + lz * si, z: c.z - lx * si + lz * co }; },
+  isOpen() { return !!(this.ctx && this.ctx.save && this.ctx.save.bunkerOpen) || this.opening >= 1; },
+  inDoorZone(p) { const l = this.local(p); return Math.abs(l.lx) < 1.6 && l.lz > 1.9 && l.lz < 3.7; },
+  exitSpot() { return this.toWorld(0, 4.6); },
+  narrFor() { return this.isOpen() ? 'lab_door' : 'game_bunker'; },
+  action(ctx) { return this.isOpen() && !this.active ? { icon: 'door', color: '#7fe36a', onTap: () => this.walkIn() } : null; },
+  walkIn() {
+    const ctx = this.ctx; if (!this.isOpen() || this.lab.inside || ctx.realm !== 'world' || this.active) return false;
+    const f = this.toWorld(0, 2.55); this.armed = true;
+    ctx.walkTo(f.x, f.z, () => { if (!this.lab.inside && ctx.realm === 'world') this.lab.goIn(false); }, { r: .5, max: 10 });
+    return true;
+  },
+  tryTap(sx, sy, camera, maxPx = 120) {
+    const ctx = this.ctx; if (!this.isOpen() || ctx.realm !== 'world' || this.active || this.lab.inside) return false;
+    const p = ctx.hero.pos, dw = this.doorWorld; if (Math.hypot(p.x - dw.x, p.z - dw.z) > 22) return false;
+    const v = new THREE.Vector3(dw.x, heightAt(dw.x, dw.z) + .7, dw.z).project(camera); if (v.z > 1) return false;
+    const px = (v.x * .5 + .5) * innerWidth, py = (-v.y * .5 + .5) * innerHeight;
+    if (Math.hypot(sx - px, sy - py) > maxPx) return false;
+    return this.walkIn();
   },
   start(ctx) {
     this.active = true; this.round = 0; this.seq = []; this.input = []; this.state = 'intro'; this.misses = 0; this.idle = 0; this.token = (this.token || 0) + 1;
@@ -142,12 +165,13 @@ export default {
     if (this.opening) { this.opening = Math.min(1, this.opening + dt * .45); const e = 1 - Math.pow(1 - this.opening, 3); this.door.position.x = -e * 1.5; this.warm.emissiveIntensity = e * 1.6; this.lamp.emissive.setHex(0x33ff55); }
     else if (stayOpen) { this.door.position.x = -1.5; this.warm.emissiveIntensity = 1.6; this.lamp.emissive.setHex(0x33ff55); this.opening = 1; }
     else if (this.closing) { this.closing = Math.max(0, this.closing - dt * .3); this.door.position.x = -this.closing * 1.5; this.warm.emissiveIntensity = this.closing * 1.6; if (!this.closing) this.lamp.emissive.setHex(0xff3322); }
-    // walk in when the door is open
-    if (stayOpen && this.home && !this.home.inside && ctx.realm === 'world' && !this.active && ctx.started) {
-      const dw = this.doorWorld, p = ctx.hero.pos;
-      if (dw && Math.hypot(p.x - dw.x, p.z - dw.z) < 1.15) this.home.goIn(false);
+    // walk in when the door is open: a wide zone in front of the doorway (re-arms once you step out of it)
+    if (stayOpen && this.lab && !this.lab.inside && ctx.realm === 'world' && !this.active && ctx.started) {
+      const inZone = this.inDoorZone(ctx.hero.pos);
+      if (inZone && this.armed) { this.armed = false; ctx.autoWalk = null; this.lab.goIn(false); }
+      else if (!inZone) this.armed = true;
     }
-    if (this.home) this.home.update(dt, ctx);
+    if (this.lab) this.lab.update(dt, ctx);
     if (!this.active) { if (!this.opening) { const k = Math.floor(performance.now() / 700) % 4; this.btn3d.forEach((m, i) => m.material.emissiveIntensity = i === k ? 1.6 : .25); } return; }
     if (Math.hypot(ctx.hero.pos.x - pos.x, ctx.hero.pos.z - pos.z) > 25) return this.stop(ctx, true);
     if (this.state === 'input') { this.idle += dt; if (this.idle > HINT_T) { this.idle = 0; ctx.Narrator.play('bunker_hint', { prio: 4 }); this.hintNext(); const tok = this.token; this.state = 'oops'; (async () => { await this.waitVoice(tok, 5000); if (tok === this.token) this.show(tok); })(); } }

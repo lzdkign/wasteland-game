@@ -59,7 +59,7 @@ const ctx = {
   place(x, z, heading) { hero.place(x, z, heading); controls.snapBehind(heading); grass.update(0, hero.pos); controls.update(1, hero); updateSun(); },
 };
 let realmHidden = null;
-const overlayOpen = () => UI.wardrobeOpen() || $('#mapov').classList.contains('on') || MODES.some(m => m.isOpen && m.isOpen()) || !!(document.querySelector('#bunkereat.on, #wordov.on, #gcountov.on, #ffnum.on'));
+const overlayOpen = () => UI.wardrobeOpen() || $('#mapov').classList.contains('on') || MODES.some(m => m.isOpen && m.isOpen()) || !!(document.querySelector('#labov.on, #wordov.on, #gcountov.on, #ffnum.on'));
 
 async function build() {
   await step('Loading', 0);
@@ -141,20 +141,20 @@ function updateSun() { const p = hero.pos; light.sun.position.set(p.x - 30, p.y 
 // ---------- actions ----------
 function nearWardrobe() { return area.wardrobes.some(w => Math.hypot(hero.pos.x - w.x, hero.pos.z - w.z) < w.r); }
 function wear(id, silent) {
-  if (id === 'P') { if (hero.suit !== 'P') ctx.lastSuit = hero.suit; }
-  else ctx.lastSuit = id;
+  if (!SUIT[id]) id = 'D';
+  ctx.lastSuit = id;
   hero.wear(id);
-  if (id !== 'P') { save.suit = id; save.write(); }
-  UI.setSuitBadge(thumbs[id] || thumbs[ctx.lastSuit || 'D'], SUIT[id] ? SUIT[id].icon : '#7eb3e0'); UI.markWorn(id);
-  if (!silent) { Sfx.zip(); Narrator.play(id === 'P' ? 'bunker_pj' : ('suit_' + id), { prio: 5 }); }
+  save.suit = id; save.write();
+  UI.setSuitBadge(thumbs[id] || thumbs.D, SUIT[id].icon); UI.markWorn(id);
+  if (!silent) { Sfx.zip(); Narrator.play('suit_' + id, { prio: 5 }); }
 }
 function wearLastSuit(line) {
-  const id = ctx.lastSuit && ctx.lastSuit !== 'P' ? ctx.lastSuit : (save.suit && save.suit !== 'P' ? save.suit : 'D');
+  const id = ctx.lastSuit && SUIT[ctx.lastSuit] ? ctx.lastSuit : (save.suit && SUIT[save.suit] ? save.suit : 'D');
   wear(id, true); if (line) Narrator.play(line, { prio: 5 }); Sfx.zip();
 }
 ctx.wearLastSuit = wearLastSuit; ctx.wearSuit = (id, silent) => wear(id, silent);
 const api = {
-  wear(id) { if (id === 'P') { wear('P'); return; } if (!nearWardrobe()) { UI.closeWardrobe(); Narrator.play('suit_far', { prio: 5 }); return; } wear(id); setTimeout(() => UI.closeWardrobe(), 700); },
+  wear(id) { if (!nearWardrobe()) { UI.closeWardrobe(); Narrator.play('suit_far', { prio: 5 }); return; } wear(id); setTimeout(() => UI.closeWardrobe(), 700); },
   wearLastSuit,
   openWardrobe() { if (activeGame) return; MODES.forEach(m => m.closeMenu && m.closeMenu()); if (!nearWardrobe()) { Narrator.play('suit_far', { prio: 5 }); UI.flash('hanger', '#f4d21b'); return; } UI.openWardrobe(hero.suit); Narrator.play('wardrobe', { prio: 3 }); },
   openMap() { if (activeGame) activeGame.stop(ctx, true); MODES.forEach(m => m.closeMenu && m.closeMenu()); UI.openMap(hero.pos); Narrator.play('map_open', { prio: 3 }); },
@@ -179,7 +179,7 @@ function loop() {
   const dt = Math.min(.05, clock.getDelta()); S.t += dt;
   const overlay = overlayOpen() || !started;
   controls.enabled = !overlay;
-  const w = controls.wish();
+  const w = ctx.autoWalk ? autoWish(dt) : controls.wish();
   hero.update(dt, overlay ? 0 : w.x, overlay ? 0 : w.z, Sfx);
   controls.update(dt, hero);
   grass.update(dt, hero.pos); updateSun();
@@ -192,6 +192,19 @@ function loop() {
   fpsAcc += dt; fpsN++; fpsT += dt;
   if (fpsT > 2.5) { const fps = fpsN / fpsAcc; window.__fps = fps; if (fps < 38 && dpr > 1) { dpr = Math.max(1, dpr - .2); renderer.setPixelRatio(dpr); resize(); } else if (fps > 57 && dpr < MAX_DPR - .01 && isMobile) { dpr = Math.min(MAX_DPR, dpr + .1); renderer.setPixelRatio(dpr); resize(); } fpsAcc = fpsN = fpsT = 0; }
 }
+
+// auto-walk: a tap on a door or a lab station walks the explorer there (any joystick push cancels it)
+function autoWish(dt) {
+  const a = ctx.autoWalk; a.t = (a.t || 0) + dt;
+  const dx = a.x - hero.pos.x, dz = a.z - hero.pos.z, d = Math.hypot(dx, dz);
+  if (a.best == null || d < a.best - .05) { a.best = d; a.still = 0; } else a.still = (a.still || 0) + dt;
+  const pushed = Math.hypot(controls.move.x, controls.move.y) > .25;
+  if (pushed) { ctx.autoWalk = null; return controls.wish(); }
+  if (d < (a.r || .45) || a.t > (a.max || 8) || a.still > 1.2) { ctx.autoWalk = null; if (a.done) a.done(d); return { x: 0, z: 0 }; }
+  const sp = Math.min(controls.maxSpeed, a.speed || 2.6) * Math.min(1, .35 + d);
+  return { x: dx / d * sp, z: dz / d * sp };
+}
+ctx.walkTo = (x, z, done, opt = {}) => { ctx.autoWalk = { x, z, done, ...opt }; };
 
 function zones(dt) {
   if (ctx.realm !== 'world') { UI.bubble(false); if (ctx.guide) ctx.guide.clear('closet'); return; }
@@ -235,7 +248,6 @@ function closets(dt) {
     const din = Math.hypot(p.x - c.inside.x, p.z - c.inside.z);
     if (din < 1.25 && !S.inCloset) {
       S.inCloset = c.ring.id;
-      if (hero.suit === 'P') wearLastSuit('bunker_pj_warn');
       if (hero.level < c.ring.level) {
         UI.fade(true); Sfx.zip();
         setTimeout(() => { wear(c.ring.id, true); setTimeout(() => UI.fade(false), 150); Sfx.zip(); }, 380);
@@ -288,8 +300,12 @@ function updateTalkBubbles() {
 }
 function tryTalk(sx, sy) {
   if (!started || overlayOpen() || activeGame) return false;
+  // tap the open bunker door -> walk in (a close hit on the door wins over the word sign nearby)
+  const bun = GAMES.find(g => g.id === 'bunker');
+  if (bun && bun.tryTap && bun.tryTap(sx, sy, camera, 70)) return true;
   const words = MODES.find(m => m.id === 'words');
   if (words && words.tryTap(sx, sy)) return true;
+  if (bun && bun.tryTap && bun.tryTap(sx, sy, camera)) return true;
   // puppy tap-to-start / resume
   const pup = MODES.find(m => m.id === 'puppy');
   if (pup && ctx.realm === 'world' && (pup.state === 'wait' || pup.state === 'seek')) {
@@ -324,14 +340,16 @@ function games(dt) {
     const d = Math.hypot(p.x - g.pos.x, p.z - g.pos.z);
     if (d < g.radius) {
       offer = g;
-      if (!S.near[g.id]) { S.near[g.id] = true; if (g.soon) g.start(ctx); else Narrator.play(g.narr, { prio: 3 }); }
+      if (!S.near[g.id]) { S.near[g.id] = true; if (g.soon) g.start(ctx); else Narrator.play(g.narrFor ? g.narrFor(ctx) : g.narr, { prio: 3 }); }
     } else if (d > g.radius + 4) S.near[g.id] = false;
   }
   const hunt = MODES.find(m => m.id === 'hunt');
   const nearHunt = hunt && Math.hypot(p.x + 3.5, p.z - 83.5) < 3.2;
   const ward = nearWardrobe();
   const play = (fn) => () => { Narrator.unlock(); Sfx.unlock(); if (activeGame) return; UI.clearAction(); fn(); };
-  if (offer && !offer.soon) UI.setAction({ icon: 'play', color: offer.color, onTap: play(() => { if (offer.start(ctx)) activeGame = offer; }) });
+  const alt = offer && !offer.soon && offer.action ? offer.action(ctx) : null;
+  if (alt) UI.setAction({ icon: alt.icon, color: alt.color, onTap: play(alt.onTap) });
+  else if (offer && !offer.soon) UI.setAction({ icon: 'play', color: offer.color, onTap: play(() => { if (offer.start(ctx)) activeGame = offer; }) });
   else if (nearHunt) UI.setAction({ icon: 'magnifier', color: '#ff8a3d', onTap: play(() => hunt.menu()) });
   else if (ward) { UI.setAction({ icon: 'hanger', color: '#f4d21b', onTap: play(() => api.openWardrobe()) }); if (!S.nearWard) { S.nearWard = true; $('#suitbtn').classList.add('pulse'); } }
   else { UI.clearAction(); if (S.nearWard) { S.nearWard = false; $('#suitbtn').classList.remove('pulse'); } }
@@ -352,6 +370,8 @@ window.__game = {
   teleport(x, z, h = 0) { hero.place(x, z, h); controls.snapBehind(h); grass.update(0, hero.pos); },
   wear: (id) => wear(id, true), wearLastSuit, start() { $('#enter').click(); },
   tapPlay() { if (UI._act) UI._act(); },
+  // deterministic stepping for headless tests (same as one loop frame, minus rendering); w = {x,z} joystick wish or null
+  step(n = 1, dt = 0.05, w = null) { for (let i = 0; i < n; i++) { const ov = overlayOpen(); const v = w ? w : ctx.autoWalk ? autoWish(dt) : { x: 0, z: 0 }; hero.update(dt, ov ? 0 : v.x, ov ? 0 : v.z, Sfx); controls.update(dt, hero); zones(dt); closets(dt); people(dt); games(dt); for (const m of MODES) m.update(dt, ctx); } return { x: hero.pos.x, z: hero.pos.z, realm: ctx.realm }; },
   pump(dt = 0.05) { people(dt); games(dt); zones(dt); for (const z of infected) z.update(dt, hero.pos); if (ctx.guide) ctx.guide.present(dt, ctx); },
   talkTo(who) { const list = crews.slice(); const ind = MODES.find(m => m.id === 'indoors'); if (ind && ind.crew) list.push(ind.crew); const c = typeof who === 'string' ? list.find(x => who === 'medic' ? x.medic : who === 'vet' ? x.vet : who === 'indoor' ? x.indoor : x.ring && x.ring.id === who) : who; return c ? c.talk(ctx) : null; },
   startGame(id) { const g = GAMES.find(g => g.id === id); if (g.start(ctx)) activeGame = g; return g; },

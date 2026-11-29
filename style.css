@@ -308,20 +308,7 @@ body:has(#soupov.on) #flashbtn, body:has(#soupov.on) #hidehud, body:has(#soupov.
 body:has(#radioov.on) #caption { z-index: 10; }
 body:has(#radioov.on) #flashbtn, body:has(#radioov.on) #hidehud, body:has(#radioov.on) #puphud, #gtoolbtn, #gtooldial { display: none !important; }
 
-/* ---- v0.11 bunker home, geiger tool, word signs ---- */
-#bunkacts { position: fixed; left: 50%; bottom: calc(18px + var(--safe-b)); transform: translateX(-50%); display: none; gap: 10px; z-index: 15; pointer-events: none; }
-#bunkacts.on { display: flex; }
-#bunkacts button { width: 74px; height: 74px; border-radius: 18px; background: rgba(250,246,235,.95); padding: 10px; box-shadow: 0 4px 14px rgba(0,0,0,.4); pointer-events: auto; touch-action: manipulation; opacity: .55; }
-#bunkacts button.near { opacity: 1; box-shadow: 0 0 0 4px #fff, 0 0 16px #ffe27a, 0 4px 14px rgba(0,0,0,.4); }
-#bunkacts button img { width: 100%; height: 100%; }
-#bunkereat { position: fixed; inset: 0; background: rgba(10,8,6,.55); display: none; z-index: 22; align-items: center; justify-content: center; }
-#bunkereat.on { display: flex; }
-#bunkereat .be-panel { position: relative; width: min(520px, 92vw); background: #f4ecd4; border-radius: 24px; padding: 22px 22px 16px; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
-#bunkereat p { margin: 0 40px 14px 0; font: 800 22px/1.2 system-ui, sans-serif; color: #161616; }
-#bunkereat .be-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-#bunkereat .be-grid button { height: 110px; border-radius: 18px; background: var(--c, #e8c35a); padding: 12px; box-shadow: 0 3px 10px rgba(0,0,0,.25); touch-action: manipulation; }
-#bunkereat .be-grid img { height: 100%; }
-#bunkereat .be-x { position: absolute; top: 10px; right: 10px; width: 40px; height: 40px; border-radius: 50%; background: #d8342a; padding: 8px; }
+/* ---- v0.11 geiger tool, word signs ---- */
 #gtoolbtn { position: fixed; left: calc(280px + var(--safe-l)); bottom: calc(30px + var(--safe-b)); width: 84px; height: 84px; border-radius: 50%; background: rgba(250,246,235,.92); padding: 16px; z-index: 11; box-shadow: 0 4px 14px rgba(0,0,0,.4); touch-action: manipulation; }
 #gtoolbtn.on { background: #9fdc6a; box-shadow: 0 0 0 5px #fff, 0 0 22px #9fdc6a, 0 4px 14px rgba(0,0,0,.4); }
 #gtooldial { position: fixed; right: calc(16px + var(--safe-r)); bottom: calc(110px + var(--safe-b)); width: 160px; height: 160px; display: none; z-index: 14; pointer-events: none; }
@@ -343,7 +330,6 @@ body:has(#radioov.on) #flashbtn, body:has(#radioov.on) #hidehud, body:has(#radio
 @media (max-height: 500px) {
   #gtoolbtn { width: 70px; height: 70px; left: calc(250px + var(--safe-l)); bottom: calc(22px + var(--safe-b)); padding: 12px; }
   #gtooldial { width: 130px; height: 130px; }
-  #bunkacts button { width: 62px; height: 62px; }
   #wordov .wo-l { width: 56px; height: 70px; font-size: 36px; line-height: 70px; }
 }
 
@@ -396,3 +382,60 @@ body:has(#wordov.on) #gtoolbtn, body:has(#wordov.on) #gtooldial { display: none 
 #soupov .sp-need.match img { display: none; }
 #ffnum .ff-pic.gone { opacity: .35; filter: grayscale(.6); }
 #bunkerov .bk-btn.hint { animation: sphint 1s ease-in-out 2; box-shadow: 0 0 0 6px #f4d21b, 0 0 22px #ffe27a; }
+
+/* ---- v0.14 meltdown lab (games/lab.js) ---- */
+body.inlab #gtoolbtn { display: none; }
+#labbar { position: fixed; right: calc(14px + var(--safe-r)); top: calc(104px + var(--safe-t)); display: none; grid-template-columns: repeat(2, auto); gap: 10px; z-index: 15; pointer-events: none; }
+#labbar.on { display: grid; }
+body.labopen #labbar { display: none; }
+#labbar button { width: 70px; height: 70px; border-radius: 20px; padding: 6px; background: rgba(250,246,235,.95); box-shadow: 0 0 0 3px var(--c), 0 4px 14px rgba(0,0,0,.45); pointer-events: auto; touch-action: manipulation; transition: transform .15s; }
+#labbar button img { width: 100%; height: 100%; pointer-events: none; }
+#labbar button.near { transform: scale(1.14); box-shadow: 0 0 0 4px #fff, 0 0 22px 6px var(--c), 0 4px 14px rgba(0,0,0,.45); animation: pulse 1s infinite; }
+#labov { position: fixed; inset: 0; z-index: 22; display: none; align-items: center; justify-content: center; padding: calc(8px + var(--safe-t)) calc(8px + var(--safe-r)) calc(8px + var(--safe-b)) calc(8px + var(--safe-l)); box-sizing: border-box; background: radial-gradient(ellipse at 50% 45%, rgba(20,40,28,.6), rgba(4,8,6,.92)); touch-action: none; }
+#labov.on { display: flex; }
+#labov .lab-panel { position: relative; max-width: 100%; max-height: 100%; padding: 14px; border-radius: 26px; background: linear-gradient(#3a4a42, #1c2621); box-shadow: inset 0 0 0 4px #5a6a62, 0 18px 40px rgba(0,0,0,.7); box-sizing: border-box; }
+#labov .lab-head { position: absolute; left: -10px; top: -10px; width: 64px; height: 64px; z-index: 2; }
+#labov .lab-head img { width: 100%; height: 100%; border-radius: 50%; box-shadow: 0 4px 10px rgba(0,0,0,.5); }
+#labov .lab-x { position: absolute; right: -12px; top: -12px; width: 76px; height: 76px; border-radius: 50%; background: #d8342a; padding: 18px; z-index: 3; box-shadow: 0 0 0 4px #fff, 0 4px 14px rgba(0,0,0,.5); touch-action: manipulation; }
+#labov .lab-x img { width: 100%; height: 100%; pointer-events: none; }
+#labov .lab-row { display: flex; gap: 14px; align-items: stretch; }
+#labov .lab-cv { display: block; width: min(calc(100vh - 60px - var(--safe-t) - var(--safe-b)), 52vw); height: auto; aspect-ratio: 1; border-radius: 18px; box-shadow: inset 0 0 0 3px #0c120f; background: #0c120f; touch-action: none; }
+#labov .lab-row.solo .lab-cv { width: min(calc(100vh - 60px - var(--safe-t) - var(--safe-b)), 80vw); }
+#labov .lab-side { display: flex; flex-direction: column; justify-content: center; gap: 12px; min-width: 0; }
+#labov .lm-bottles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+#labov .lm-b { width: min(15vh, 96px); height: min(15vh, 96px); min-width: 64px; min-height: 64px; border-radius: 22px; padding: 8px; background: radial-gradient(circle at 40% 30%, #fff, color-mix(in srgb, var(--c) 35%, #fff)); box-shadow: 0 0 0 4px var(--c), 0 5px 12px rgba(0,0,0,.5); touch-action: manipulation; transition: transform .12s; }
+#labov .lm-b img { width: 100%; height: 100%; pointer-events: none; }
+#labov .lm-b.sel { transform: translateY(-8px) scale(1.08); box-shadow: 0 0 0 5px #fff, 0 0 24px 6px var(--c), 0 5px 12px rgba(0,0,0,.5); }
+#labov .lm-found { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; padding: 8px; border-radius: 12px; background: rgba(0,0,0,.35); }
+#labov .lm-found i { aspect-ratio: 1; border-radius: 50%; background: rgba(255,255,255,.12); box-shadow: inset 0 0 0 2px rgba(255,255,255,.25); }
+#labov .lm-found i.on { box-shadow: inset 0 0 0 2px #fff; }
+#labov .lm-found i.new { animation: pulse .5s 3; }
+#labov .lv-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+#labov .lv-c { width: min(13vh, 80px); height: min(13vh, 80px); min-width: 56px; min-height: 56px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 4px rgba(255,255,255,.4), 0 4px 10px rgba(0,0,0,.5); touch-action: manipulation; }
+#labov .lv-c.on { box-shadow: 0 0 0 6px #fff, 0 0 20px var(--c); transform: scale(1.08); }
+#labov .lab-big { width: min(36vh, 200px); height: min(36vh, 200px); min-width: 110px; min-height: 110px; align-self: center; border-radius: 50%; padding: 22%; background: radial-gradient(circle at 40% 30%, #c8ffb0, #3fd84a 60%, #1a7a22); box-shadow: inset 0 -10px 0 rgba(0,0,0,.3), 0 0 0 6px #fff, 0 8px 18px rgba(0,0,0,.6); touch-action: manipulation; }
+#labov .lab-big.red { background: radial-gradient(circle at 40% 30%, #ffb8a8, #e8321e 60%, #6a1208); }
+#labov .lab-big.crank { background: radial-gradient(circle at 40% 30%, #e8ffb0, #9fdc3a 60%, #4a7a12); }
+#labov .lab-big:active { transform: translateY(4px); }
+#labov .lab-big img { width: 100%; height: 100%; pointer-events: none; }
+#labov .lr-btns { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+#labov .lr-b { width: min(17vh, 100px); height: min(17vh, 100px); min-width: 64px; min-height: 64px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffb8a8, #e8321e 55%, #6a1208); box-shadow: inset 0 0 0 4px #111, 0 0 0 4px #6a6c66, 0 0 18px #ff4a2a; touch-action: manipulation; animation: pulse 1.2s infinite; }
+#labov .lr-b.done { background: radial-gradient(circle at 35% 35%, #d8ffb8, #3fd84a 55%, #1a7a22); box-shadow: inset 0 0 0 4px #111, 0 0 0 4px #6a6c66, 0 0 18px #5cff5c; animation: none; }
+#labboom { position: fixed; inset: 0; z-index: 30; pointer-events: none; display: none; }
+#labboom.on, #labboom.fade { display: block; }
+#labboom .fl { position: absolute; inset: 0; background: radial-gradient(circle, #fffbe8, #ffd88a 40%, rgba(255,160,60,0) 75%); opacity: 0; }
+#labboom.on .fl { animation: labflash .7s ease-out; }
+#labboom .soot { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle at 18% 30%, rgba(30,26,22,.85) 0 7%, transparent 13%), radial-gradient(circle at 72% 22%, rgba(30,26,22,.8) 0 6%, transparent 12%), radial-gradient(circle at 55% 70%, rgba(30,26,22,.75) 0 8%, transparent 15%), radial-gradient(circle at 85% 78%, rgba(30,26,22,.7) 0 5%, transparent 10%), radial-gradient(circle at 30% 82%, rgba(30,26,22,.7) 0 6%, transparent 11%), radial-gradient(ellipse at 50% 50%, transparent 45%, rgba(40,34,28,.55) 100%); transition: opacity 1.5s; }
+#labboom.on .soot { opacity: 1; transition: opacity .2s .15s; }
+#labboom.fade .soot { opacity: 0; }
+@keyframes labflash { 0% { opacity: 1; } 100% { opacity: 0; } }
+@media (max-height: 500px) { #labbar button { width: 62px; height: 62px; border-radius: 16px; } #labbar { gap: 8px; top: calc(92px + var(--safe-t)); } }
+@media (max-height: 400px) { #labbar button { width: 56px; height: 56px; } #labbar { gap: 7px; top: calc(86px + var(--safe-t)); } }
+@media (orientation: portrait) {
+  #labbar { top: auto; left: calc(10px + var(--safe-l)); right: calc(10px + var(--safe-r)); bottom: calc(196px + var(--safe-b)); grid-template-columns: repeat(4, auto); justify-content: center; }
+  #labbar button { width: 72px; height: 72px; }
+  #labov .lab-row { flex-direction: column; align-items: center; }
+  #labov .lab-cv, #labov .lab-row.solo .lab-cv { width: min(86vw, 52vh); }
+  #labov .lab-side { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+  #labov .lab-big { width: 130px; height: 130px; }
+}

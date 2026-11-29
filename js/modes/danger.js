@@ -3,16 +3,19 @@
 // runs until a safe house, or a 30 s ring times out and the explorer wakes at the medic.
 // Chases start when the explorer walks within ~3 m (10 feet) of a zombie (short growl +
 // warning + looping music + highlighted hides). Zombies keep chasing until a safe zone,
-// a reset, or a catch (infection, fade, wake at the medic). A cooldown after hiding or
-// waking keeps a chase from re-triggering instantly. "Dying" is just a fade, then waking
-// at the medic tent with no star loss.
+// a reset, or a catch (infection, fade, wake at the medic). v0.14: a chase ALWAYS starts
+// when the explorer gets within ~10 ft of a zombie — no cooldown, and it even interrupts a
+// storm. The only exceptions: a mini-game or full-screen picture card is open, the explorer
+// is in a safe zone (camp / a lit hide spot while hiding), or inside (bunker lab, buildings).
+// When a chase ends, nearby zombies shuffle back a few steps so it doesn't instantly restart.
+// The 3 s grace is warning time only. "Dying" is just a fade, then waking at the medic tent.
 import * as THREE from 'three';
 import { heightAt, world, CAMP, zoneAt } from '../world.js';
 import { M } from '../materials.js';
 import { iconURL } from '../icons.js';
 import { glowSprite } from '../pickups.js';
 
-const WARN = 7, STORM_T = 30, COOL = 90, CHASE_COOL = 40;
+const WARN = 7, STORM_T = 30, COOL = 90, BACK_OFF = 7;
 const FIRST_AUTO = 60, FIRST_VAR = 30, STORM_GAP = 60, STORM_GAP_VAR = 60; // first 60–90 s, then every 60–120 s
 const HIDE_R = 3.4, REACH = 14, CHASE_R = 3, CHASE_GRACE = 3;
 const HERO_RUN = 3.2, CHASE_SPD = HERO_RUN * 0.88, CHASE_BURST = HERO_RUN * 0.98, BURST_T = 1.2;
@@ -144,7 +147,15 @@ const danger = {
   },
   allClear() {
     const ctx = this.ctx, line = this.kind === 'storm' ? 'storm_safe' : 'chase_safe';
-    ctx.Narrator.play(line, { prio: 9 }); ctx.Sfx.pop(); const k = this.kind; this.clear(false); this.cool = k === 'chase' ? CHASE_COOL : COOL;
+    ctx.Narrator.play(line, { prio: 9 }); ctx.Sfx.pop(); const k = this.kind; this.clear(false); this.cool = 0;
+    if (k === 'chase') this.backOff(ctx.hero.pos);
+  },
+  // zombies near the explorer shuffle back so a finished chase doesn't instantly restart
+  backOff(p) {
+    for (const z of this.ctx.infected || []) {
+      const dx = z.pos.x - p.x, dz = z.pos.z - p.z, d = Math.hypot(dx, dz);
+      if (d < BACK_OFF) { const k = (d > .01 ? 1 / d : 1), nx = d > .01 ? dx * k : 1, nz = d > .01 ? dz * k : 0; z.pos.x = p.x + nx * BACK_OFF; z.pos.z = p.z + nz * BACK_OFF; z.pos.y = heightAt(z.pos.x, z.pos.z); if (z.goal) z.goal.set(z.pos.x, z.pos.z); z.wait = 3; z.fig.root.position.copy(z.pos); }
+    }
   },
   down() {
     const ctx = this.ctx, kind = this.kind, line = kind === 'storm' ? 'storm_down' : 'chase_down';
@@ -159,7 +170,7 @@ const danger = {
       if (kind !== 'chase') ctx.S.infected = false;
       this.clear(true); setTimeout(() => ctx.ui.fade(false), 280);
     }, 900);
-    this.cool = kind === 'chase' ? CHASE_COOL : COOL;
+    this.cool = 0;
   },
   clear(silent) {
     this.token = (this.token || 0) + 1; this.state = 'idle'; this.kind = null; this.age = 0; this.storm = 0; this.hud.className = ''; document.querySelector('#vignette').classList.remove('storm');
@@ -173,24 +184,40 @@ const danger = {
     if (this.extra) { this.ctx.scene.remove(this.extra.g); this.spots = this.spots.filter(s => s !== this.extra.s); this.extra = null; }
   },
   stop() { this.clear(true); this.cool = 8; },
-  maybeChase(ctx) {
-    if (this.state !== 'idle' || this.cool > 0 || !this.auto) return false;
-    if (this.modalBusy(ctx)) return false;
+  // why a chase can't start right now (null = it can). Only: not started, inside, a mini-game
+  // or full-screen card, or a safe zone. NOT the Geiger tool, storms, missions, closets or cooldowns.
+  chaseBlock(ctx) {
+    if (!ctx.started) return 'start';
+    if (ctx.realm !== 'world') return 'inside';
+    if (ctx.activeGame) return 'game';
+    if (ctx.overlay) return 'screen';
     const p = ctx.hero.pos;
-    if (this.inSafe(p, ctx)) return false;
-    for (const z of ctx.infected || []) {
-      if (Math.hypot(p.x - z.pos.x, p.z - z.pos.z) < CHASE_R) return this.start('chase');
-    }
-    return false;
+    if (zoneAt(p.x, p.z).id === 'safe' || Math.hypot(p.x - CAMP.x, p.z - CAMP.z) < 16) return 'safe';
+    if (this.state !== 'idle' && this.lit.length && this.hidden(p)) return 'safe';
+    return null;
+  },
+  nearZombie(p) {
+    for (const z of this.ctx.infected || []) if (Math.hypot(p.x - z.pos.x, p.z - z.pos.z) < CHASE_R) return z;
+    return null;
+  },
+  maybeChase(ctx) {
+    if (!this.auto) return false; // test harness switch only; always on in the game
+    if (this.kind === 'chase' && (this.state === 'warn' || this.state === 'active')) return false; // already chasing
+    if (this.state === 'down') return false; // fading to the medic
+    if (this.chaseBlock(ctx)) return false;
+    if (!this.nearZombie(ctx.hero.pos)) return false;
+    this.cool = 0;
+    return this.start('chase');
   },
   update(dt, ctx) {
     this.t += dt;
+    // zombies first: a chase starts every time, in any state (even mid-storm)
+    if (this.maybeChase(ctx)) return;
     if (this.state === 'idle') {
       if (this.cool > 0) this.cool -= dt;
       if (this.auto && !this.modalBusy(ctx)) {
         this.wait -= dt;
         if (this.wait <= 0) { this.wait = STORM_GAP + Math.random() * STORM_GAP_VAR; this.start('storm'); }
-        else if (this.cool <= 0) this.maybeChase(ctx);
       }
       return;
     }
