@@ -321,7 +321,46 @@ lights up. Number and letter buttons are bigger, with only 2–3 choices on scre
   `v13-firefly-add.png`, `v13-soup-letter.png`, `v13-radio-letter.png`,
   `v13-bunker-panel.png`.
 
-## NEXT
-Kindergarten easing is shipped. Bunker Buttons stays Simon/memory. Nothing else is queued
-from this batch.
+## v0.14 — meltdown lab, bunker door/walking fix, chase always triggers (Nov 29, 2026)
+- Bunker bug, real cause: the old room's furniture colliders had no `type`, so the
+  collision code read them as boxes with undefined sizes and set the explorer's position
+  to NaN as soon as he moved (he froze). The room walls had no colliders, and the outside
+  trigger was a 1.15 m circle that the bunker's own wall kept him out of. Fixed:
+  typed colliders, solid walls, a NaN/out-of-bounds guard. To get in there's now a wide
+  walk-in zone in front of the open door (about 3 m wide), a green door button on the
+  walk-up, and tapping the door makes him walk in by himself (`ctx.walkTo` auto-walk; any
+  joystick push cancels). Walk back out through the doorway to leave (no instant re-entry).
+- The homey bunker (bed, food, TV, pajamas) is gone, along with its lines, pictures and
+  pajama suit. The bunker now leads down to the MELTDOWN LAB (`js/games/lab.js`), where the
+  meltdown started. The first visit plays a voiced story intro. A column of 7 big station
+  pictures sits on the right; tap one and he walks over and it opens. Stations:
+  - Mixing bench: 6 bottles that never run out. Tap two and that pair always gives the
+    same result. 15 pairs: color changes, a rainbow, foam overflow, crystals, glow, smoke,
+    pink fizz, and two kid-safe "booms" (red+green, blue+purple) with a flash, a soot
+    smudge on screen, a funny line, and no injury and no game over. +3 points per new mix.
+    5 mixes found completes the new Lab mission (ranks); all 15 gives a cheer and +20.
+  - Foam volcano (elephant toothpaste, pick a color), ooze maker (crank 4 times to fill a
+    glowing jar), Tesla coil button (lightning), microscope (tap 6 wiggly zombie germs to
+    cure them), specimen tank (a sleeping zombie; tap the glass and he waves hello), and
+    the reactor console (press 6 red lights to cool the core from red to blue).
+  - The golden GP-5 prize moved into the lab. Every lab line is voiced by George
+    (39 new lines). The BUNK word sign is now LAB (`word_lab`).
+- Chase: walking within ~3 m (10 ft) of a zombie starts a chase every time. That includes
+  with the Geiger tool out, in a storm (the chase takes over), right after a chase, after
+  being caught, and mid hunt or puppy mission. The 40 s cooldown and state gates are gone.
+  The only exceptions are a mini-game or full-screen card, a safe zone (camp), and being
+  inside (lab or ruins). The 3 s grace is warning time only. After a chase ends, nearby
+  zombies shuffle back to 7 m so it doesn't restart on the spot. Entering the lab during
+  a chase counts as hiding.
+- Tests: new `tools/lab.mjs` (walks in with the joystick using real physics, walks the
+  whole room and every station, uses each station, mixes, boom, all 15, prize, walks out,
+  then the door button and a tap on the door) and `tools/chase.mjs` (22 approaches across
+  the states above, plus the 3 exceptions). `tools/t25.mjs` now expects a re-trigger
+  instead of the old cooldown. `tools/home.mjs` was removed. Test hook
+  `__game.step(n, dt, wish)` steps the game deterministically.
+- Screenshots: `/workspace/wasteland-game-shots/v14-door.png`, `v14-lab-overview.png`,
+  `v14-mix.png`, `v14-boom.png`.
 
+## NEXT
+The v0.14 lab is shipped. Possible follow-ups: more stations or mixes, and a portrait
+pass on a real iPhone.
