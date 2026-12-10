@@ -25,7 +25,8 @@ const X0 = DLAB_AT.x, Z0 = DLAB_AT.z;
 const DOOR_R = 3.9;                                  // containment door radius
 const PED = { x: 0, z: 0.6 };                         // pedestal
 const EW = 14, ED = 11, EH = 7.2;                     // exterior building size
-const DREX_SCALE = .8;                               // 7.8 m model -> ~6.2 m tall (fills the 7.8 m round door)
+const DREX_SCALE = .8;
+const DREX_LAYER = 3;                                  // lights on this layer only touch the D-Rex                               // 7.8 m model -> ~6.2 m tall (fills the 7.8 m round door)
 const CHASE_SPD = 2.25, CHASE_SPD_OUT = 2.35;         // slow, limping; the explorer runs at 3.2
 
 function canvasTex(w, h, draw) {
@@ -223,7 +224,13 @@ function buildInterior(ctx) {
       spin.add(beam);
     }
     const glow = glowSprite('#ff3020', 2.2, 0); glow.position.y = .3; bg.add(glow);
-    A.beacons.push({ spin, lampM, glow, sx });
+    // v0.16.1: a real sweeping red spotlight from each beacon (the beam planes above are only the visible glow)
+    const spot = new THREE.SpotLight(0xff2414, 0, 48, .42, .55, 1.1);
+    spot.position.set(0, 0, 0); spot.castShadow = true;
+    spot.shadow.mapSize.set(1024, 1024); spot.shadow.bias = -.0006; spot.shadow.normalBias = .05; spot.shadow.camera.near = .5; spot.shadow.camera.far = 48;
+    const tgt = new THREE.Object3D(); tgt.position.set(0, -7.5, 11); spin.add(tgt); spot.target = tgt;
+    spin.add(spot);
+    A.beacons.push({ spin, lampM, glow, sx, spot });
   }
 
   // ---- steam puffs (pooled sprites) ----
@@ -240,6 +247,10 @@ function buildInterior(ctx) {
     const w = new THREE.PointLight(0xf2f8ff, 0, 34, 1.0); w.position.set(X0 + x, 6.6, Z0 + z); w.userData.keep = true; ctx.scene.add(w); A.white.push(w);
     const r = new THREE.PointLight(0xff1a0c, 0, 40, .8); r.position.set(X0 + x, 6.2, Z0 + z); r.userData.keep = true; ctx.scene.add(r); A.red.push(r);
   }
+  // v0.16.1: cool neutral fill + soft key on the D-Rex only (light layers): keeps its mustard/brown readable in the red alarm
+  A.fill = new THREE.HemisphereLight(0xd6e4ff, 0x4a3a2c, 0); A.fill.layers.set(DREX_LAYER); group.add(A.fill);
+  A.key = new THREE.DirectionalLight(0xeaf1ff, 0); A.key.position.set(X0 + 5, 9, Z0 - D / 2 + 9); A.key.target.position.set(X0, 3, Z0 - D / 2 - 2); group.add(A.key.target);
+  A.key.layers.set(DREX_LAYER); group.add(A.key);
   A.chamberLight = new THREE.PointLight(0xffe2c0, 0, 16, 1.2); A.chamberLight.position.set(X0, 4.5, Z0 - D / 2 - 2.5); A.chamberLight.userData.keep = true; ctx.scene.add(A.chamberLight);
 
   const entry = { x: X0, z: Z0 + D / 2 - 2.0, heading: Math.PI };  // just inside the entrance, facing the containment door
@@ -267,8 +278,8 @@ function buildExterior(ctx) {
   // hazard strip over the door + a round lab emblem
   const hz = hazardTex(); hz.wrapS = THREE.RepeatWrapping; hz.repeat.set(6, 1);
   B(dw + 1.2, .4, .08, new THREE.MeshStandardMaterial({ map: hz, roughness: .6 }), 0, dh + .5, ED / 2 + .1);
-  const emblem = new THREE.Mesh(new THREE.TorusGeometry(1.1, .18, 10, 40), new THREE.MeshStandardMaterial({ color: 0xf2c318, roughness: .5 })); emblem.position.set(0, EH - 1.9, ED / 2 + .08); g.add(emblem);
-  const emb2 = new THREE.Mesh(new THREE.CircleGeometry(.92, 32), new THREE.MeshStandardMaterial({ color: 0x2a3036, roughness: .6 })); emb2.position.set(0, EH - 1.9, ED / 2 + .05); g.add(emb2);
+  const emblem = new THREE.Mesh(new THREE.TorusGeometry(1.1, .18, 10, 40), new THREE.MeshStandardMaterial({ color: 0xf2c318, roughness: .5 })); emblem.position.set(-4.6, EH - 1.9, ED / 2 + .08); g.add(emblem);
+  const emb2 = new THREE.Mesh(new THREE.CircleGeometry(.92, 32), new THREE.MeshStandardMaterial({ color: 0x2a3036, roughness: .6 })); emb2.position.set(-4.6, EH - 1.9, ED / 2 + .05); g.add(emb2);
   // roof vents
   for (const x of [-4, 0, 4]) { const v = new THREE.Mesh(new THREE.CylinderGeometry(.6, .6, 1.2, 14), steel); v.position.set(x, EH + .6, -2); v.castShadow = true; g.add(v); }
   // colliders: the building, leaving the doorway open in front of the door (walk-in zone sits there)
@@ -297,7 +308,9 @@ const drexlab = {
     loadDrex().then(gl => {
       this.gltf = gl;
       // ONE D-Rex, re-parented between the lab room (local coords) and the world (world coords)
-      this.drexIn = this.drexOut = new Drex(gl, DREX_SCALE); this.room.group.add(this.drexIn.root); this.drexIn.root.visible = false;
+      this.drexIn = this.drexOut = new Drex(gl, DREX_SCALE);
+      this.drexIn.root.traverse(o => { o.layers.enable(DREX_LAYER); if (o.isMesh) o.receiveShadow = true; }); ctx.camera.layers.enable(DREX_LAYER);
+      if (ctx.scene.environment) this.drexIn.model.traverse(o => { if (o.isMesh && o.material) { o.material.envMap = ctx.scene.environment; o.material.envMapIntensity = 1.1; } }); this.room.group.add(this.drexIn.root); this.drexIn.root.visible = false;
     }).catch(e => console.warn('drex model', e && e.message));
     return this;
   },
@@ -370,7 +383,10 @@ const drexlab = {
   setLights() {
     const A = this.room.A, red = this.redK || 0;
     A.white.forEach(l => l.intensity = this.inside ? 24 * (1 - red * .85) : 0);
-    A.red.forEach(l => l.intensity = this.inside ? 26 * red : 0);
+    A.red.forEach(l => l.intensity = this.inside ? 7 * red : 0);   // v0.16.1: low ambient red; the sweeping beacon spots carry the red
+    if (A.beacons) A.beacons.forEach(b => { if (b.spot) b.spot.intensity = this.inside ? 900 * red : 0; });
+    if (A.fill) A.fill.intensity = this.inside ? .55 + .35 * red : 0;
+    if (A.key) A.key.intensity = this.inside ? .9 + .6 * red : 0;
     // darken the surfaces themselves on alarm so the red reads as deep cinematic red, not pastel pink
     if (A.wallM) { const w = 1 - red * .8; A.wallM.color.setRGB(w, w * .9, w * .9); }
     if (A.floorM) { const f = 1 - red * .75; A.floorM.color.setRGB(f, f * .9, f * .9); }
@@ -499,7 +515,7 @@ const drexlab = {
   },
   updateSteam(dt) {
     const A = this.room.A;
-    if (this.steamOn && this.inside && this.seq < 20) { this.steamAcc = (this.steamAcc || 0) + dt * 26; while (this.steamAcc >= 1) { this.steamAcc -= 1; this.emitSteam(1); } }
+    if (this.steamOn && this.inside && this.seq < 12) { this.steamAcc = (this.steamAcc || 0) + dt * (this.seq < 8 ? 26 : 10); while (this.steamAcc >= 1) { this.steamAcc -= 1; this.emitSteam(1); } }
     for (const q of A.steam) {
       if (q.life <= 0) { if (q.s.visible) q.s.visible = false; continue; }
       q.life -= dt; const k = 1 - q.life / q.max;
@@ -615,7 +631,7 @@ const drexlab = {
     // lights + tubes + beacons
     A.tubes.forEach(m => { m.material.emissive.setRGB(1, 1 - red * .93, 1 - red * .95); m.material.emissiveIntensity = 2.2 + red * .6 * (Math.sin(this.t * 9) > -.3 ? 1 : .3); });
     A.status.forEach(m => { m.material.emissive.setHex(red > .5 ? 0xff2010 : 0x33ff66); m.material.color.setHex(red > .5 ? 0xff2010 : 0x33ff66); });
-    A.beacons.forEach((b, i) => { b.spin.rotation.y += dt * (2.4 + i * .3) * (red > .05 ? 1 : 0); b.lampM.emissiveIntensity = red * 3.2; b.glow.material.opacity = red * .8; b.spin.children.forEach(c => c.material.opacity = red * .55); });
+    A.beacons.forEach((b, i) => { if (b.spot) b.spot.visible = red > .02; b.spin.rotation.y += dt * (2.4 + i * .3) * (red > .05 ? 1 : 0); b.lampM.emissiveIntensity = red * 3.2; b.glow.material.opacity = red * .8; b.spin.children.forEach(c => { if (c.material) c.material.opacity = red * .55; }); });
     A.button.material.emissiveIntensity = .6 + (this.state === 'idle' ? .35 + .35 * Math.sin(this.t * 3) : 1.2);
     A.btnGlow.material.opacity = this.state === 'idle' ? .25 + .2 * Math.sin(this.t * 3) : .7;
     // button sinks when pushed

@@ -53,7 +53,10 @@ const opened = await E(() => { const G = window.__game, L = G.GAMES.find(g => g.
 ok('tap station picture -> walks over and opens the mixing bench', opened[0] === 'mix' && opened[1] && opened[2] === 'lab_pick', JSON.stringify(opened));
 await W(300);
 // a mix: blue + yellow -> green (always the same for that pair)
-const tapB = async (id) => { await page.click(`.lm-b[data-b="${id}"]`, { force: true }); await W(450); };
+// v0.16.1: the bench ignores taps while it is busy (a reaction is pending for 650 ms and the bench stays busy ~1.8 s after),
+// so wait until it is idle before each tap; otherwise a tap under load is silently dropped (the old timing flake).
+const idle = () => page.waitForFunction(() => { const L = window.__game.GAMES.find(g => g.id === 'bunker').lab; return !L.busy; }, null, { timeout: 15000 }).catch(() => {});
+const tapB = async (id) => { await idle(); await page.click(`.lm-b[data-b="${id}"]`, { force: true }); await W(450); };
 await tapB('B'); const p2 = await E(() => window.__game.ctx.Narrator.id); await tapB('Y'); await W(900);
 let m = await E(() => { const L = window.__game.GAMES.find(g => g.id === 'bunker').lab; return [L.lastMix, window.__game.ctx.Narrator.id, (window.__game.ctx.save.labFound || []).length, L.fx && L.fx.kind]; });
 ok('mix blue+yellow -> green color change, narrated', m[0] === 'BY' && m[1] === 'mix_by' && m[2] === 1 && m[3] === 'color' && p2 === 'lab_pick2', JSON.stringify([p2, m]));
@@ -76,7 +79,8 @@ await tapB('P'); await tapB('P'); m = await E(() => window.__game.GAMES.find(g =
 // discover 5 -> Lab mission + cheer; all 15 -> big cheer
 const disc = await E(async () => {
   const G = window.__game, L = G.GAMES.find(g => g.id === 'bunker').lab, keys = ['RY', 'YP', 'GW', 'PW', 'RW', 'YW', 'RP', 'BG', 'GP', 'YG', 'BP', 'RB'];
-  const res = []; for (const k of keys) { L.busy = false; L.mixSel = []; L.pickBottle(k[0]); L.busy = false; L.pickBottle(k[1]); await new Promise(r => setTimeout(r, 750)); res.push((G.ctx.save.labFound || []).length); }
+  const idleP = async () => { for (let i = 0; i < 150 && L.busy; i++) await new Promise(r => setTimeout(r, 100)); };
+  const res = []; for (const k of keys) { await idleP(); L.mixSel = []; L.pickBottle(k[0]); L.pickBottle(k[1]); await new Promise(r => setTimeout(r, 900)); await idleP(); res.push((G.ctx.save.labFound || []).length); }
   return { n: (G.ctx.save.labFound || []).length, lab: G.ranks.missions.has('lab'), res };
 });
 ok('discover mixes: Lab mission at 5, all 15 found', disc.n === 15 && disc.lab, JSON.stringify(disc));
