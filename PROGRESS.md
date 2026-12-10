@@ -361,6 +361,56 @@ lights up. Number and letter buttons are bigger, with only 2–3 choices on scre
 - Screenshots: `/workspace/wasteland-game-shots/v14-door.png`, `v14-lab-overview.png`,
   `v14-mix.png`, `v14-boom.png`.
 
+## v0.15 — the D-Rex lab (Dec 10, 2026)
+Based on the approved concept pictures (`/workspace/wasteland-game-shots/drex-concepts/`
+a1 lab, b1 alarm, c2 D-Rex reference, d3 D-Rex emerging) and `docs/drex-research.md`.
+- A new white D-Rex lab building stands in the open land east of camp, at (52, 80). Its
+  door faces south. It started at (72, 95), but there the approach to the door was outside
+  the walkable world radius of 122, so the explorer was pushed back and could never reach
+  the door. The closed steel door is solid for the explorer. He walks in through the wide
+  door zone in front of it, the same way as the v0.14 bunker door, or uses the door button
+  or a tap on the door.
+- Inside (a separate interior at x = 6000): glossy white clean-room walls and floor,
+  concrete ceiling beams, side benches with monitors, and a big round containment door in
+  the far wall. A pedestal holds a big red button under a glass dome. Next to it is a
+  yellow "DO NOT PUSH" sign with an arrow pointing up at the button. Walking up to the
+  pedestal plays the voiced line "Do not push!". A big round tap target (`#drexbtn`) sits
+  over the button.
+- Pushing the button:
+  - the lights turn red and the beacons sweep;
+  - the synthesized klaxon sounds, and George says "Alert! Containment failure!";
+  - the two round door leaves slide apart with a hiss and a small shake;
+  - steam rolls out;
+  - at about 6 s the D-Rex comes out of the steam and roars;
+  - at about 9.5 s the chase starts, with the "Run! ... hide in a glowing hiding spot!" line.
+- The chase: the D-Rex follows the explorer slowly (2.25 to 2.35 m/s; the explorer runs at
+  3.2) out of the lab's entrance and through the world. Inside the lab, the picture cue
+  shows the way out (a door). Outside, the existing danger-system hide spots light up with
+  the picture cue and the guide trail. Hiding in a glowing spot, or reaching camp, ends the
+  chase: "Nice hiding!" plays, he gets +5 points, and the D-Rex walks back to its lab.
+  Unlike the zombie chase, the open land does not end the D-Rex chase.
+- Being caught is soft. The screen fades, "Oh no, the D-Rex caught up! It's okay..."
+  plays, and he wakes up at the medic tent. After either ending, the lab resets: doors
+  closed, white lights, D-Rex back in its chamber. He can push the button again.
+- D-Rex model: made from scratch in Blender 4.2 (headless script). The body is metaballs,
+  with separate jaw, mouth, teeth, eyes and claws. It has a 27-bone rig with automatic
+  weights, and the color (2048) and normal (1024) textures are baked. It is fully
+  original, so no third-party license or attribution is needed. No film assets or film
+  audio are used. The groans, klaxon, hiss, steam and footsteps are synthesized in
+  `js/audio.js`. The model is `assets/creatures/drex.glb` (2.3 MB, about 40k triangles).
+  `js/drex.js` animates it procedurally: breathing idle, a slow limping gorilla-style walk
+  on its knuckles, and a roar.
+- Voiced lines (George): `drex_lab`, `drex_nopush`, `drex_contain`, `drex_chase`,
+  `drex_hide`, `drex_caught`.
+- Tests: new `tools/drex.mjs` passes all checks. It covers walking in, the warning line,
+  tapping the button, red lights and alarm, the doors, steam, the D-Rex spawning, the chase,
+  running out into the world, hiding to end the chase, the reset, pushing again, and being
+  caught leading to the medic tent and a reset. The key existing tests were rerun one at a
+  time: chase, play and guide all pass. `tools/lab.mjs` has 2 failures in the mixing checks
+  ("red+green boom" and "all 15 mixes"). The mixing code is unchanged since v0.14.
+- Screenshots: `/workspace/wasteland-game-shots/v15-lab.png`, `v15-alarm.png`,
+  `v15-emerge.png`, `v15-world-chase.png`.
+
 ## NEXT
 The v0.14 lab is shipped. Possible follow-ups: more stations or mixes, and a portrait
 pass on a real iPhone.
