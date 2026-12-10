@@ -5,4 +5,5 @@ import bunker from './bunker.js';
 import firefly from './firefly.js';
 import soup from './soup.js';
 import radio from './radio.js';
-export const GAMES = [geiger, bunker, firefly, soup, radio];
+import drexlab from './drexlab.js';
+export const GAMES = [geiger, bunker, firefly, soup, radio, drexlab];

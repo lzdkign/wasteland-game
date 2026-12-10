@@ -203,6 +203,61 @@ export const Sfx = {
     this.burst({ dur: .012, f: 2800 + heat * 800, q: .6, g, type: 'highpass' });
     this.burst({ dur: .006, f: 1800, q: 1, g: g * .6 });
   },
+  // ---- v0.15 D-Rex lab sounds (all synthesized, original) ----
+  // looping containment klaxon: a slow rising/falling two-tone horn with a pulsing tremolo
+  drexAlarm(on) {
+    if (!this.ctx) return;
+    if (on) {
+      if (this._dAl) return; const c = this.ctx, t = this.t();
+      const g = c.createGain(); g.gain.value = 0; g.gain.linearRampToValueAtTime(.11, t + .4); g.connect(this.master);
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1500; lp.connect(g);
+      const oscs = [];
+      for (const [f, type, gg] of [[330, 'sawtooth', .5], [331.5, 'square', .25], [660, 'triangle', .18]]) {
+        const o = c.createOscillator(); o.type = type; o.frequency.value = f; const og = c.createGain(); og.gain.value = gg; o.connect(og); og.connect(lp); o.start(); oscs.push(o);
+        const lfo = c.createOscillator(); lfo.frequency.value = .42; const lg = c.createGain(); lg.gain.value = f * .16; lfo.connect(lg); lg.connect(o.frequency); lfo.start(); oscs.push(lfo);
+      }
+      const trem = c.createOscillator(); trem.frequency.value = 1.7; const tg = c.createGain(); tg.gain.value = .035; trem.connect(tg); tg.connect(g.gain); trem.start(); oscs.push(trem);
+      this._dAl = { g, oscs };
+    } else if (this._dAl) {
+      const t = this.t(), a = this._dAl; this._dAl = null; a.g.gain.setTargetAtTime(0, t, .25);
+      setTimeout(() => { for (const o of a.oscs) { try { o.stop(); } catch (e) {} } }, 900);
+    }
+  },
+  // big round button: a chunky clunk + a deep thunk
+  buttonPush() { this.burst({ dur: .05, f: 1400, q: 1.2, g: .5 }); this.tone(140, .35, { g: .35, type: 'sine', slide: .5 }); this.tone(70, .5, { g: .3, type: 'triangle', slide: .6, at: .03 }); },
+  // heavy containment doors: hydraulic hiss + grinding rumble + metal clank at the end
+  doorHiss(dur = 3.2) {
+    if (!this.ctx) return; const c = this.ctx, t = this.t();
+    const s = c.createBufferSource(); s.buffer = this.noise; const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = .8;
+    bp.frequency.setValueAtTime(5200, t); bp.frequency.exponentialRampToValueAtTime(2400, t + dur);
+    const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.22, t + .25); g.gain.setValueAtTime(.22, t + dur - .4); g.gain.linearRampToValueAtTime(0, t + dur);
+    s.connect(bp); bp.connect(g); g.connect(this.master); s.start(t, Math.random()); s.stop(t + dur + .05);
+    const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(48, t); o.frequency.linearRampToValueAtTime(40, t + dur);
+    const og = c.createGain(); og.gain.setValueAtTime(0, t); og.gain.linearRampToValueAtTime(.14, t + .3); og.gain.linearRampToValueAtTime(0, t + dur); o.connect(og); og.connect(this.master); o.start(t); o.stop(t + dur + .05);
+    this.burst({ dur: .5, f: 420, q: 3, g: .45, at: dur - .1 }); this.tone(95, .6, { g: .3, type: 'triangle', slide: .5, at: dur - .1 });
+  },
+  steamPuff(g = .16, dur = 1.6) { this.burst({ dur, f: 3200, q: .5, g, type: 'highpass' }); },
+  // original D-Rex groan: a sad, wheezy, low bellow built from detuned low voices + breathy noise + a slow vibrato
+  drexGroan(kind = 'groan') {
+    if (!this.ctx) return; const c = this.ctx, t = this.t();
+    const bellow = kind === 'bellow', dur = bellow ? 2.6 : 1.9;
+    const out = c.createGain(); out.gain.value = 0; out.connect(this.master);
+    out.gain.linearRampToValueAtTime(bellow ? .34 : .24, t + (bellow ? .35 : .5)); out.gain.setValueAtTime(bellow ? .34 : .24, t + dur * .6); out.gain.exponentialRampToValueAtTime(.001, t + dur);
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 2.2;
+    lp.frequency.setValueAtTime(bellow ? 900 : 520, t); lp.frequency.exponentialRampToValueAtTime(bellow ? 380 : 240, t + dur); lp.connect(out);
+    const f0 = bellow ? 82 : 64;
+    for (const [mul, type, gg] of [[1, 'sawtooth', .5], [1.006, 'sawtooth', .4], [.5, 'triangle', .5], [1.5, 'square', .08]]) {
+      const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0 * mul, t);
+      o.frequency.linearRampToValueAtTime(f0 * mul * (bellow ? 1.12 : .86), t + dur * .35); o.frequency.linearRampToValueAtTime(f0 * mul * (bellow ? .8 : .72), t + dur);
+      const og = c.createGain(); og.gain.value = gg; o.connect(og); og.connect(lp); o.start(t); o.stop(t + dur + .05);
+      const vib = c.createOscillator(); vib.frequency.value = bellow ? 5.5 : 4.2; const vg = c.createGain(); vg.gain.value = f0 * mul * .025; vib.connect(vg); vg.connect(o.frequency); vib.start(t); vib.stop(t + dur + .05);
+    }
+    const n = c.createBufferSource(); n.buffer = this.noise; const nb = c.createBiquadFilter(); nb.type = 'bandpass'; nb.frequency.value = bellow ? 700 : 480; nb.Q.value = 1.2;
+    const ng = c.createGain(); ng.gain.setValueAtTime(0, t); ng.gain.linearRampToValueAtTime(.16, t + .4); ng.gain.exponentialRampToValueAtTime(.001, t + dur);
+    n.connect(nb); nb.connect(ng); ng.connect(out); n.start(t, Math.random()); n.stop(t + dur + .05);
+  },
+  // heavy knuckle / foot stomp (limp = the bad right arm lands harder)
+  drexStep(limp = false) { const k = limp ? 1.35 : 1; this.tone(52, .42, { g: .42 * k, type: 'sine', slide: .55 }); this.burst({ dur: .22, f: 180, q: .7, g: .3 * k, type: 'lowpass' }); this.burst({ dur: .06, f: 1500, q: 1, g: .08 * k }); },
   animal(id) {
     if (id === 'cow') { this.tone(180, .7, { g: .2, type: 'sawtooth', slide: .55 }); this.tone(120, .85, { g: .14, type: 'square', slide: .6, at: .05 }); this.burst({ dur: .5, f: 200, q: .8, g: .16, type: 'lowpass' }); }
     else if (id === 'owl') { this.tone(420, .28, { g: .16, type: 'sine', slide: .75 }); this.tone(380, .32, { g: .16, type: 'sine', slide: .78, at: .38 }); }

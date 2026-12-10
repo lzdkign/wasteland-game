@@ -306,6 +306,8 @@ function tryTalk(sx, sy) {
   const words = MODES.find(m => m.id === 'words');
   if (words && words.tryTap(sx, sy)) return true;
   if (bun && bun.tryTap && bun.tryTap(sx, sy, camera)) return true;
+  const dx = GAMES.find(g => g.id === 'drexlab');
+  if (dx && dx.tryTap && dx.tryTap(sx, sy, camera)) return true;
   // puppy tap-to-start / resume
   const pup = MODES.find(m => m.id === 'puppy');
   if (pup && ctx.realm === 'world' && (pup.state === 'wait' || pup.state === 'seek')) {

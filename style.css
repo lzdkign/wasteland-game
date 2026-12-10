@@ -439,3 +439,9 @@ body.labopen #labbar { display: none; }
   #labov .lab-side { flex-direction: row; flex-wrap: wrap; justify-content: center; }
   #labov .lab-big { width: 130px; height: 130px; }
 }
+
+/* v0.15 D-Rex lab: big tap target over the red button */
+#drexbtn { position: fixed; width: 132px; height: 132px; margin: -66px 0 0 -66px; border-radius: 50%; border: 0; background: radial-gradient(circle, rgba(255,60,40,.18) 0%, rgba(255,60,40,.06) 55%, rgba(255,60,40,0) 72%); z-index: 15; display: none; touch-action: manipulation; padding: 0; }
+#drexbtn.on { display: block; }
+#drexbtn::after { content: ''; position: absolute; inset: 14px; border-radius: 50%; border: 5px solid rgba(255,230,120,.85); animation: drexpulse 1.3s ease-in-out infinite; }
+@keyframes drexpulse { 0%, 100% { transform: scale(.92); opacity: .55; } 50% { transform: scale(1.06); opacity: 1; } }
