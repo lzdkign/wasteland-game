@@ -1,0 +1,179 @@
+// v0.17: D-Rex CATCH CUTSCENE. The D-Rex reaches out with ONE big front arm, grabs the explorer, lifts him toward its
+// face; low-angle close-up camera, slight shake, slow-mo. It opens its jaw wide, the explorer is hidden inside the
+// mouth, it chomps 2-3 times (chomp sounds), swallows (gulp + throat bulge), fades to black, a funny voiced line,
+// and he wakes at the medic tent. Not gory: no blood, the explorer stays whole. ~6 s, tap to skip.
+import * as THREE from 'three';
+
+const T_END = 6.4;
+const sm = (a, b, t) => { const k = THREE.MathUtils.clamp((t - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
+const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4();
+const B0 = (d, k) => d.B[k] ? d.B[k].getWorldPosition(new THREE.Vector3()) : new THREE.Vector3();
+
+// rotate bone so that the direction bone->child turns toward the direction bone->target (world space)
+function aim(bone, child, target, w = 1) {
+  bone.updateWorldMatrix(true, false); child.updateWorldMatrix(true, false);
+  const bp = bone.getWorldPosition(_a), cd = child.getWorldPosition(_b).sub(bp).normalize(), td = _c.copy(target).sub(bp).normalize();
+  if (cd.lengthSq() < .5 || td.lengthSq() < .5) return;
+  _q.setFromUnitVectors(cd, td);
+  if (w < 1) _q.slerp(new THREE.Quaternion(), 1 - w);
+  const bw = bone.getWorldQuaternion(_q2);
+  const parent = bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
+  bone.quaternion.copy(parent.multiply(_q.multiply(bw)));
+  bone.updateWorldMatrix(false, true);
+}
+// two-bone IK: upper (upArm) -> lower (foreArm) -> end (hand)
+function ik2(upper, lower, end, target, pole, w = 1) {
+  for (let it = 0; it < 3; it++) {
+    aim(lower, end, target, w);
+    aim(upper, end, target, w);
+  }
+  // pole: swing the elbow toward the pole around the shoulder->target axis
+  if (pole) {
+    upper.updateWorldMatrix(true, false);
+    const s = upper.getWorldPosition(new THREE.Vector3()), e = lower.getWorldPosition(new THREE.Vector3()), t = _v.copy(target);
+    const axis = t.clone().sub(s).normalize();
+    const proj = v => v.clone().sub(axis.clone().multiplyScalar(v.dot(axis)));
+    const pe = proj(e.clone().sub(s)), pp = proj(pole.clone().sub(s));
+    if (pe.lengthSq() > 1e-4 && pp.lengthSq() > 1e-4) {
+      pe.normalize(); pp.normalize();
+      let ang = Math.acos(THREE.MathUtils.clamp(pe.dot(pp), -1, 1));
+      if (new THREE.Vector3().crossVectors(pe, pp).dot(axis) < 0) ang = -ang;
+      const q = new THREE.Quaternion().setFromAxisAngle(axis, ang * w);
+      const parent = upper.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
+      const uw = upper.getWorldQuaternion(new THREE.Quaternion());
+      upper.quaternion.copy(parent.multiply(q.multiply(uw)));
+      upper.updateWorldMatrix(false, true);
+    }
+  }
+}
+
+export const cutscene = {
+  startCutscene() {
+    const ctx = this.ctx, d = this.drex();
+    this.endChase('caught');            // stop the chase, clear guides/highlights
+    this.state = 'cutscene'; this.cutT = 0; this.endKind = 'caught';
+    ctx.Sfx.drexAlarm(false); ctx.Sfx.drexGrab();
+    ctx.autoWalk = null; document.body.classList.add('drexcut');
+    const hero = ctx.hero, hp = hero.pos.clone();
+    // turn the D-Rex to face the hero (so the grab comes toward him), and put it a fixed distance away
+    const dp = d.root.getWorldPosition(new THREE.Vector3());
+    d.root.rotation.y = Math.atan2(hp.x - dp.x, hp.z - dp.z);
+    // stage: the explorer stands ~3.3 m in front of the D-Rex's chest (not under its belly), along the same direction
+    {
+      const f0 = new THREE.Vector3(Math.sin(d.root.rotation.y), 0, Math.cos(d.root.rotation.y));
+      const chestW = dp.clone().addScaledVector(f0, 2.8);
+      const staged = chestW.clone().addScaledVector(f0, 2.4);
+      staged.y = hp.y;
+      if (this.inside) { staged.x = THREE.MathUtils.clamp(staged.x, 6000 - 9.5, 6000 + 9.5); staged.z = THREE.MathUtils.clamp(staged.z, -12.5, 12.5); }
+      hp.copy(staged); hero.pos.copy(staged); hero.fig.root.position.copy(staged);
+      // face the explorer toward the D-Rex
+      if ('heading' in hero) hero.heading = d.root.rotation.y + Math.PI;
+    }
+    // remember hero figure transform so we can restore it
+    const fr = hero.fig.root;
+    d.root.updateMatrixWorld(true);
+    const hR = B0(d, 'handR'), toH = hp.clone().sub(d.root.getWorldPosition(new THREE.Vector3())); toH.y = 0; toH.normalize();
+    const sd = new THREE.Vector3(toH.z, 0, -toH.x); const camSide = hR.clone().sub(d.root.getWorldPosition(new THREE.Vector3())).dot(sd) >= 0 ? 1 : -1;
+    this.cut = { camSide, heroParent: fr.parent, heroPos0: hp, d, side: 'R', grabbed: false, hidden: false, chomps: 0, gulped: false, faded: false, done: false, heroScale: fr.scale.clone() };
+    this.cutSkip = () => { if (this.state === 'cutscene') this.cutT = Math.max(this.cutT, 5.7); };
+    if (!this._cutTap) { this._cutTap = true; window.addEventListener('pointerdown', () => { if (this.state === 'cutscene' && this.cutT > .4) this.cutSkip(); }, true); }
+  },
+
+  updateCutscene(dt) {
+    const ctx = this.ctx, C = this.cut; if (!C) return;
+    // slow-mo: the animation runs at 0.85x of real time
+    this.cutT += dt * .85; const t = this.cutT;
+    const d = C.d, B = d.B, hero = ctx.hero, fr = hero.fig.root;
+    d.update(dt, 0);
+    d.root.updateMatrixWorld(true);
+    const side = C.side;
+    const up = B['upArm' + side], fore = B['foreArm' + side], hand = B['hand' + side];
+    const rootP = d.root.getWorldPosition(new THREE.Vector3());
+    const fwd = new THREE.Vector3(Math.sin(d.root.rotation.y), 0, Math.cos(d.root.rotation.y));
+    const right = new THREE.Vector3(fwd.z, 0, -fwd.x);
+    const heroP = C.heroPos0;
+    const headB = B.head, jawB = B.jaw;
+
+    // ---- phase weights ----
+    const reach = sm(0, 1.3, t);                 // arm reaches down/out to the hero
+    const lift = sm(1.5, 3.0, t);                // lifts him up to the face
+    const mouthOpen = sm(2.6, 3.3, t) * (1 - sm(3.55, 3.8, t));
+
+    // target for the hand: on the hero (ground) -> in front of the mouth
+    const headP = headB.getWorldPosition(new THREE.Vector3());
+    const mouth = headP.clone().addScaledVector(fwd, 1.4).add(new THREE.Vector3(0, -.55, 0));
+    const grabAt = heroP.clone().add(new THREE.Vector3(0, .9, 0));
+    const handT = grabAt.clone().lerp(mouth, lift);
+    const pole = rootP.clone().addScaledVector(right, side === 'R' ? 6 : -6).addScaledVector(fwd, 2).add(new THREE.Vector3(0, 3, 0));
+    if (up && fore && hand && t < 3.8) ik2(up, fore, hand, handT, pole, reach);
+
+    // neck/head dip toward the hero while reaching, then raise to meet him
+    const dip = reach * (1 - lift);
+    d.rot('neck', new THREE.Vector3(1, 0, 0), dip * .25 - lift * .05);
+    d.rot('head', new THREE.Vector3(1, 0, 0), dip * .2);
+
+    // jaw: opens wide, then chomps
+    let jaw = mouthOpen * 1.0;
+    const chompWin = t > 3.8 && t < 5.2;
+    if (chompWin) { const c = (t - 3.8) / 1.4 * 3; jaw = .55 * Math.max(0, Math.cos(c * Math.PI * 2)) ** .6; }
+    d.rot('jaw', new THREE.Vector3(1, 0, 0), -jaw * .62);
+
+    // ---- hero: follow the hand once grabbed, then disappear into the mouth ----
+    if (t >= 1.3 && !C.grabbed) { C.grabbed = true; }
+    if (C.grabbed && !C.hidden && hand) {
+      const hpos = hand.getWorldPosition(new THREE.Vector3());
+      const k = sm(1.3, 1.6, t);
+      const want = hpos.clone().add(new THREE.Vector3(0, -.9, 0)).addScaledVector(fwd, .25);
+      fr.position.lerpVectors(heroP, want, k);
+      hero.pos.copy(fr.position);
+    }
+    if (t >= 3.55 && !C.hidden) { C.hidden = true; fr.visible = false; }
+    // chomp sounds at each jaw close
+    if (chompWin) {
+      const c = Math.floor((t - 3.8) / 1.4 * 3 + .5);
+      if (c > C.chomps && c <= 3) { C.chomps = c; ctx.Sfx.drexChomp(); }
+    }
+    // swallow: gulp + throat bulge (scale the neck bone a little)
+    if (t >= 5.2 && !C.gulped) { C.gulped = true; ctx.Sfx.drexGulp(); }
+    if (B.neck) { const b = Math.sin(sm(5.2, 5.9, t) * Math.PI); B.neck.scale.set(1 + .22 * b, 1 + .1 * b, 1 + .22 * b); }
+    // fade to black
+    if (t >= 5.7 && !C.faded) { C.faded = true; ctx.ui.fade(true); }
+    if (t >= T_END && !C.done) { C.done = true; this.finishCutscene(); return; }
+
+    // ---- camera: three-quarter view of the D-Rex's face/chest, low angle looking up, follows the lift ----
+    const cam = ctx.camera;
+    const headNow = headB.getWorldPosition(new THREE.Vector3());
+    const handNow = hand ? hand.getWorldPosition(new THREE.Vector3()) : headNow.clone();
+    const heroNow = fr.visible ? fr.position.clone().add(new THREE.Vector3(0, .9, 0)) : mouth.clone();
+    const chest = headNow.clone().addScaledVector(fwd, -2.2).add(new THREE.Vector3(0, -1.2, 0));
+    // focus moves from the explorer on the ground to the face as he is lifted
+    const early = heroNow.clone().lerp(chest, .45);
+    const late = headNow.clone().addScaledVector(fwd, .6).add(new THREE.Vector3(0, -.5, 0));
+    const focus = early.lerp(late, Math.max(lift, sm(3.0, 3.8, t)));
+    const sideSign = C.camSide || 1;
+    const dist = THREE.MathUtils.lerp(8.0, 5.6, Math.max(lift, sm(3.0, 3.8, t)));
+    const cp = focus.clone().addScaledVector(fwd, dist * .42).addScaledVector(right, sideSign * dist * .9);
+    cp.y = Math.max(.8, focus.y - .4);
+    if (this.inside) { // stay inside the clean room
+      cp.x = THREE.MathUtils.clamp(cp.x, 6000 - 10.4, 6000 + 10.4); cp.z = THREE.MathUtils.clamp(cp.z, -13.2, 13.2); cp.y = Math.min(cp.y, 7.6);
+    }
+    const shake = .025 + .05 * (chompWin ? 1 : 0);
+    cp.x += (Math.random() - .5) * shake; cp.y += (Math.random() - .5) * shake;
+    cam.position.copy(cp); cam.lookAt(focus);
+    cam.rotation.z += Math.sin(t * 1.3) * .015;
+  },
+
+  finishCutscene() {
+    const ctx = this.ctx, C = this.cut;
+    const fr = ctx.hero.fig.root;
+    fr.visible = true; if (C && C.heroScale) fr.scale.copy(C.heroScale);
+    const d = C && C.d; if (d && d.B.neck) d.B.neck.scale.set(1, 1, 1);
+    if (this.inside) this.leaveRealm(true);
+    const m = ctx.area.medic; ctx.place(m.x, m.z + 2.2, Math.PI);
+    ctx.Narrator.play('drex_gulp', { prio: 10 });
+    this.resetLab();
+    this.cut = null; document.body.classList.remove('drexcut');
+    setTimeout(() => ctx.ui.fade(false), 500);
+  },
+};

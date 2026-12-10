@@ -54,7 +54,7 @@ ok('alarm sounds (klaxon on)', seq.red.alarm === true);
 ok('containment doors slide open', seq.doors.door > .3 && seq.steam.door > .95, [seq.doors.door, seq.steam.door]);
 ok('steam rolls out', seq.steam.steam === true);
 ok('D-Rex spawns (visible)', seq.spawn.dvis === true && seq.spawn.log.includes('spawn'), JSON.stringify(seq.spawn.log));
-ok('chase starts + "Run!" line + hide picture cue', seq.chase.st === 'chase' && /on/.test(seq.chase.hud) && (seq.chase.narr === 'drex_chase' || seq.chase.last === 'drex_chase'), JSON.stringify([seq.chase.st, seq.chase.hud, seq.chase.narr]));
+ok('chase starts + "Run to the green safe house!" line + picture cue', seq.chase.st === 'chase' && /on/.test(seq.chase.hud) && (seq.chase.narr === 'drex_safe' || seq.chase.last === 'drex_safe'), JSON.stringify([seq.chase.st, seq.chase.hud, seq.chase.narr]));
 
 // 4) run out of the lab into the world while chased
 const out = await E(async () => {
@@ -67,34 +67,44 @@ const out = await E(async () => {
 ok('run out of the lab -> world, chase still on, D-Rex followed out', out.realm === 'world' && out.st === 'chase' && out.dvis, JSON.stringify(out));
 ok('glowing hide spots lit outdoors', out.lit > 0, out.lit);
 
-// 5) run to a glowing hide spot -> chase ends
+// 5) v0.17: the ONE safe house is highlighted (green beam, map pin, green picture cue, guide trail); run straight to it -> win
 const hid = await E(async () => {
-  const G = window.__game, L = window.__L, dg = G.danger;
+  const G = window.__game, L = window.__L, dg = G.danger, guide = G.ctx.guide;
+  const info = { safe: L.safe && { x: +L.safe.x.toFixed(1), z: +L.safe.z.toFixed(1), kind: L.safe.kind }, lit: dg.lit.length, fx: L.safeHouse.fx.visible, pin: !!document.querySelector('#mo-map .pin.safe'), hud: dg.hud.className, pic: dg.pic.src.includes('house') || dg.pic.src.length > 0, guide: guide && guide.active() ? { id: guide.active().id, color: guide.active().color.toString(16) } : null };
+  const pts0 = G.ctx.points.total ?? G.ctx.points.value ?? null;
   for (let i = 0; i < 900 && L.state === 'chase'; i++) {
-    const p = G.hero.pos; let best = null;
-    for (const s of dg.lit.concat(dg.spots)) { const d = Math.hypot(p.x - s.x, p.z - s.z); if (!best || d < best.d) best = { s, d }; }
-    const dx = best.s.x - p.x, dz = best.s.z - p.z, d = Math.hypot(dx, dz) || 1; G.step(1, .05, { x: dx / d * 3.2, z: dz / d * 3.2 });
+    const p = G.hero.pos, s = L.safe, dx = s.x - p.x, dz = s.z - p.z, d = Math.hypot(dx, dz) || 1; G.step(1, .05, { x: dx / d * 3.2, z: dz / d * 3.2 });
   }
   const a = window.__S();
   for (let i = 0; i < 300 && L.state !== 'idle'; i++) G.step(1, .05);
-  return [a, window.__S()];
+  const pts1 = G.ctx.points.total ?? G.ctx.points.value ?? null;
+  return [a, window.__S(), info, pts0, pts1];
 });
-ok('hide in a glowing spot -> chase ends (hide)', (hid[0].st === 'leaving' || hid[0].st === 'idle') && hid[0].ek === 'hide', JSON.stringify(hid[0]));
+const si = hid[2];
+ok('safe house chosen + highlighted (beam on, map pin, picture cue)', si.safe && si.safe.kind === 'safe' && si.fx && si.pin && /on/.test(si.hud) && si.lit === 1, JSON.stringify(si));
+ok('green sparkle trail / edge pointer to the safe house', si.guide && si.guide.id === 'danger' && si.guide.color === '3dff6a', JSON.stringify(si.guide));
+ok('running straight to the safe house -> chase ends with a win (drex_safe_win)', (hid[0].st === 'leaving' || hid[0].st === 'idle') && hid[0].ek === 'hide' && (hid[0].narr === 'drex_safe_win' || hid[0].last === 'drex_safe_win'), JSON.stringify([hid[0].st, hid[0].ek, hid[0].narr, hid[0].last]));
+ok('safe-house highlight cleared after the win', !(await E(() => window.__L.safeHouse.fx.visible)) && !(await E(() => !!document.querySelector('#mo-map .pin.safe'))));
 ok('lab resets after hiding (idle, doors closed, lights white, D-Rex hidden)', hid[1].st === 'idle' && hid[1].door < .05 && hid[1].red < .05 && !hid[1].dvis && !hid[1].alarm, JSON.stringify(hid[1]));
 
-// 6) push again, stand still -> caught -> soft fail at the medic tent -> reset
+// 6) push again, stand still -> caught -> cutscene (grab, lift, chomp, gulp, fade) -> medic tent -> reset
 const caught = await E(async () => {
   const G = window.__game, L = window.__L;
   L.goIn(true); G.step(3); G.teleport(6000, 5, Math.PI); G.step(3);
   const pushed = L.push();
-  window.__until(l => l.state === 'resetting' || l.state === 'leaving', 1500);
+  window.__until(l => l.state === 'cutscene' || l.state === 'resetting' || l.state === 'leaving', 1500);
   const a = window.__S();
-  await new Promise(r => setTimeout(r, 1300)); G.step(5);
-  return [pushed, a, window.__S()];
+  const phases = [];
+  for (const t of [1.0, 1.8, 3.0, 4.3, 5.4]) { while (L.state === 'cutscene' && L.cutT < t) G.step(1, 1 / 60); phases.push({ t, st: L.state, heroVis: G.hero.fig.root.visible, chomps: L.cut ? L.cut.chomps : null, hudHidden: document.body.classList.contains('drexcut') }); }
+  while (L.state === 'cutscene') G.step(1, 1 / 60);
+  await new Promise(r => setTimeout(r, 800)); G.step(5);
+  return [pushed, a, phases, window.__S()];
 });
 ok('button can be pushed again after reset', caught[0] === true);
-ok('standing still -> D-Rex catches him (soft)', caught[1].ek === 'caught', JSON.stringify(caught[1]));
-const c2 = caught[2];
-ok('caught -> wakes up at the medic tent, lab reset', c2.realm === 'world' && c2.st === 'idle' && Math.hypot(c2.hero[0] + 12, c2.hero[1] - 92.7) < 4, JSON.stringify(c2));
-
-console.log('ERRORS:', errs.length ? [...new Set(errs)].join('\n') : 'none'); console.log(fails ? `${fails} FAILED` : 'ALL PASS'); await browser.close();
+ok('standing still -> D-Rex catches him -> catch cutscene starts', caught[1].st === 'cutscene' && caught[1].ek === 'caught', JSON.stringify(caught[1]));
+const ph = caught[2];
+ok('cutscene: explorer hidden inside the mouth before the chomps', ph.find(p => p.t === 4.3).heroVis === false, JSON.stringify(ph));
+ok('cutscene: 3 chomps', ph.find(p => p.t === 5.4).chomps === 3, JSON.stringify(ph.map(p => p.chomps)));
+ok('cutscene: HUD hidden during the cutscene', ph.every(p => p.st !== 'cutscene' || p.hudHidden));
+const c2 = caught[3];
+ok('caught -> funny gulp line, wakes up at the medic tent, lab reset', c2.realm === 'world' && c2.st === 'idle' && Math.hypot(c2.hero[0] + 12, c2.hero[1] - 92.7) < 4 && (c2.narr === 'drex_gulp' || c2.last === 'drex_gulp'), JSON.stringify(c2));

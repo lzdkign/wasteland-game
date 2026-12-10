@@ -47,7 +47,8 @@ h1 { font-weight: 800; letter-spacing: .12em; text-transform: uppercase; font-si
 /* v0.16: in the D-Rex lab the exit button moves to the right edge (mid height) so it doesn't cover the D-Rex in the doorway */
 /* v0.16.1: the chase-start "hide" flash (orange circle + tent icon) moves to the upper left in the D-Rex lab so it doesn't cover the D-Rex */
 body.drexlab-in #flash { left: calc(150px + var(--safe-l)); top: calc(118px + var(--safe-t)); width: 104px; height: 104px; margin: 0; padding: 22px; }
-body.drexlab-in #exit { left: auto; right: calc(22px + var(--safe-r)); margin-left: 0; top: 50%; margin-top: -34px; }
+/* v0.17: below the hide/door picture cue (top 100..186) on the right edge, not on top of it */
+body.drexlab-in #exit { left: auto; right: calc(22px + var(--safe-r)); margin-left: 0; top: calc(206px + var(--safe-t)); margin-top: 0; }
 #bubble { position: fixed; left: 0; top: 0; z-index: 9; width: 96px; height: 120px; border-radius: 18px; background: #fff; border: 6px solid #f2c318; box-shadow: 0 6px 18px rgba(0,0,0,.4); pointer-events: none; display: none; }
 #bubble.on { display: block; animation: bob 1s ease-in-out infinite; }
 #bubble .pic { position: absolute; inset: 4px; border-radius: 12px; background: center/cover no-repeat; }
@@ -449,3 +450,5 @@ body.labopen #labbar { display: none; }
 #drexbtn.on { display: block; }
 #drexbtn::after { content: ''; position: absolute; inset: 14px; border-radius: 50%; border: 5px solid rgba(255,230,120,.85); animation: drexpulse 1.3s ease-in-out infinite; }
 @keyframes drexpulse { 0%, 100% { transform: scale(.92); opacity: .55; } 50% { transform: scale(1.06); opacity: 1; } }
+/* v0.17: cinematic cutscene hides the HUD */
+body.drexcut #exit, body.drexcut #flash, body.drexcut .tr, body.drexcut #stick, body.drexcut #joy, body.drexcut #action, body.drexcut #flashbtn, body.drexcut #hidehud, body.drexcut #guideptr, body.drexcut .tl, body.drexcut #huntbar, body.drexcut #caption, body.drexcut #hud, body.drexcut #bubble { opacity: 0 !important; transition: opacity .3s; }

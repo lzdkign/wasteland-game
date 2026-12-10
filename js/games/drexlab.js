@@ -16,6 +16,7 @@ import { iconURL } from '../icons.js';
 import { bindPress } from '../ui.js';
 import { glowSprite } from '../pickups.js';
 import { loadDrex, Drex } from '../drex.js';
+import { cutscene } from './drexcut.js';
 
 export const EXT = { x: 52, z: 80, ry: 0 };   // moved in from (72,95): there the door approach lay outside the walkable world radius (122)         // exterior building centre; door on the +z (south) face
 export const DLAB_AT = { x: 6000, z: 0 };            // interior, far away like the other interiors
@@ -41,11 +42,57 @@ const signTex = () => canvasTex(512, 384, (c, w, h) => {
   c.restore();
   c.fillStyle = '#f6c81a'; c.fillRect(26, 26, w - 52, h - 52);
   c.strokeStyle = '#141414'; c.lineWidth = 6; c.strokeRect(26, 26, w - 52, h - 52);
-  c.fillStyle = '#141414'; c.font = '900 92px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.fillText('DO NOT PUSH', w / 2, 118);
-  // up arrow
-  c.beginPath(); c.moveTo(w / 2, 180); c.lineTo(w / 2 + 78, 262); c.lineTo(w / 2 + 30, 262); c.lineTo(w / 2 + 30, 344); c.lineTo(w / 2 - 30, 344); c.lineTo(w / 2 - 30, 262); c.lineTo(w / 2 - 78, 262); c.closePath(); c.fill();
+  // v0.17: shrink the text until it fits inside the inner yellow panel (it was clipped to "O NOT PUS")
+  let fs = 92; c.textAlign = 'center'; c.textBaseline = 'middle';
+  do { c.font = `900 ${fs}px Arial, sans-serif`; fs -= 2; } while (c.measureText('DO NOT PUSH').width > w - 52 - 44 && fs > 20);
+  c.fillStyle = '#141414'; c.fillText('DO NOT PUSH', w / 2, 112);
+  // v0.17: arrow angled up-right, toward the big red button on the pedestal behind/right of the sign
+  c.save(); c.translate(w / 2 - 30, 262); c.rotate(Math.PI / 4.6);
+  c.beginPath(); c.moveTo(0, -86); c.lineTo(74, -4); c.lineTo(30, -4); c.lineTo(30, 86); c.lineTo(-30, 86); c.lineTo(-30, -4); c.lineTo(-74, -4); c.closePath(); c.fill();
+  c.restore();
 });
+// v0.17 SAFE HOUSE: a dedicated little shelter in the open land south-east of the D-Rex lab, with a big green
+// door, a "SAFE HOUSE" sign and a tall pulsing green sky beam + ground rings that only show during the D-Rex chase.
+export const SAFE = { x: 64, z: 104, ry: Math.PI + .5 };   // door faces north-west, toward the lab exit
+function safeSignTex() {
+  return canvasTex(512, 192, (c, w, h) => {
+    c.fillStyle = '#1f9a3a'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#eaffea'; c.lineWidth = 12; c.strokeRect(12, 12, w - 24, h - 24);
+    let fs = 96; do { c.font = `900 ${fs}px Arial, sans-serif`; fs -= 2; } while (c.measureText('SAFE HOUSE').width > w - 70 && fs > 20);
+    c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('SAFE HOUSE', w / 2, h / 2 + 4);
+  });
+}
+function buildSafeHouse(ctx) {
+  const g = new THREE.Group(); g.position.set(SAFE.x, heightAt(SAFE.x, SAFE.z), SAFE.z); g.rotation.y = SAFE.ry; ctx.scene.add(g);
+  const wall = M.rust ? M.rust(0x7d8a6a) : new THREE.MeshStandardMaterial({ color: 0x7d8a6a });
+  const roofM = new THREE.MeshStandardMaterial({ color: 0x3c4a38, roughness: .8 });
+  const BW = 4.6, BD = 3.8, BH = 3.3, DW = 2.2, DH = 2.8;
+  const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
+  add(new THREE.BoxGeometry(BW, BH, .2), wall, 0, BH / 2, -BD / 2);
+  for (const sx of [-1, 1]) add(new THREE.BoxGeometry(.2, BH, BD), wall, sx * BW / 2, BH / 2, 0);
+  for (const sx of [-1, 1]) add(new THREE.BoxGeometry((BW - DW) / 2, BH, .2), wall, sx * (BW + DW) / 4, BH / 2, BD / 2);
+  add(new THREE.BoxGeometry(DW + .1, BH - DH, .2), wall, 0, DH + (BH - DH) / 2, BD / 2);
+  const roof = add(new THREE.BoxGeometry(BW + .8, .22, BD + .8), roofM, 0, BH + .1, 0);
+  // big green door (two leaves that "slam" shut on a win) + green frame
+  const doorM = new THREE.MeshStandardMaterial({ color: 0x27c24a, roughness: .45, emissive: 0x0d5a1e, emissiveIntensity: .6 });
+  const frame = new THREE.MeshStandardMaterial({ color: 0x176b2c, roughness: .6 });
+  for (const sx of [-1, 1]) add(new THREE.BoxGeometry(.18, DH + .2, .3), frame, sx * (DW / 2 + .08), (DH + .2) / 2, BD / 2 + .06);
+  add(new THREE.BoxGeometry(DW + .34, .18, .3), frame, 0, DH + .1, BD / 2 + .06);
+  const leaves = [-1, 1].map(sx => { const l = add(new THREE.BoxGeometry(DW / 2 - .02, DH - .04, .1), doorM, sx * DW / 4, DH / 2, BD / 2 + .02); return { m: l, sx }; });
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.2), new THREE.MeshStandardMaterial({ map: safeSignTex(), roughness: .5, emissive: 0x1f9a3a, emissiveIntensity: .35 }));
+  sign.position.set(0, BH + .75, BD / 2 + .42); g.add(sign);   // above the door, in front of the roof edge
+  // the safe zone: just in front of the door
+  world.addBox(SAFE.x, SAFE.z, BW / 2 + .1, BD / 2 + .1, SAFE.ry);
+  // highlight: tall green sky beam, pulsing rings, glow
+  const fx = new THREE.Group(); fx.visible = false; fx.position.copy(g.position); ctx.scene.add(fx);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 2.2, 70, 18, 1, true), new THREE.MeshBasicMaterial({ color: 0x3dff6a, transparent: true, opacity: .28, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide }));
+  beam.position.y = 35; fx.add(beam);
+  const rings = [0, 1].map(i => { const r = new THREE.Mesh(new THREE.RingGeometry(3.0 + i * .9, 3.35 + i * .9, 40), new THREE.MeshBasicMaterial({ color: 0x4dff78, transparent: true, opacity: .8, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false })); r.rotation.x = -Math.PI / 2; r.position.y = .08 + i * .01; fx.add(r); return r; });
+  const glow = glowSprite('#3dff6a', 7, .8); glow.position.y = 2.2; glow.position.z = 0; fx.add(glow);
+  const doorGlow = glowSprite('#6dffa0', 3.2, .7); doorGlow.position.set(0, DH / 2, BD / 2 + .4); g.add(doorGlow); doorGlow.visible = false;
+  return { g, fx, beam, rings, glow, doorGlow, leaves, spot: { x: SAFE.x + Math.sin(SAFE.ry) * (BD / 2 + 1.6), z: SAFE.z + Math.cos(SAFE.ry) * (BD / 2 + 1.6), r: 3.0, kind: 'safe', icon: 'house', safe: true } };
+}
+
 const hazardTex = () => canvasTex(256, 64, (c, w, h) => {
   c.fillStyle = '#f2c318'; c.fillRect(0, 0, w, h); c.fillStyle = '#161616';
   for (let x = -h; x < w + h; x += 48) { c.beginPath(); c.moveTo(x, h); c.lineTo(x + 24, h); c.lineTo(x + 24 + h, 0); c.lineTo(x + h, 0); c.closePath(); c.fill(); }
@@ -297,11 +344,14 @@ function buildExterior(ctx) {
 const drexlab = {
   id: 'drexlab', icon: 'door', color: '#e8e8ea', pos: { x: EXT.x, z: EXT.z + ED / 2 + 2.2 }, narr: 'drex_lab', radius: 5.5,
   built: false, inside: false, state: 'idle', seq: 0, t: 0, armed: true, armExit: false,
+  ...cutscene,
+
   build(ctx) {
     if (this.built) return this; this.built = true; this.ctx = ctx;
     this.ext = buildExterior(ctx);
     this.marker = beacon(ctx.scene, this.pos.x - 4.2, this.pos.z + 1.6, 'door', '#d8dde2');
     this.room = buildInterior(ctx);
+    this.safeHouse = buildSafeHouse(ctx);
     // big invisible-ish tap target over the button (a DOM button placed on the projected 3D button)
     const tb = this.tapBtn = document.createElement('button'); tb.id = 'drexbtn'; tb.setAttribute('aria-label', 'red button');
     document.body.appendChild(tb); bindPress(tb, () => this.push());
@@ -435,14 +485,37 @@ const drexlab = {
       if (dg.state !== 'idle') dg.clear(true);
       const p = ctx.hero.pos;
       // inside the lab the glowing goal is the way out: the lab's own door
-      const goal = this.inside ? this.exitHideSpot() : dg.nearest(p);
-      this.goal = goal;
-      const ranked = dg.spots.map(s => ({ s, d: Math.hypot(p.x - s.x, p.z - s.z) })).sort((a, b) => a.d - b.d).slice(0, this.inside ? 0 : 3);
-      dg.lit = ranked.map((r, i) => { dg.light(dg.marks[i], r.s, r.s.icon); return r.s; });
-      dg.hud.classList.add('on', 'chase'); dg.pic.src = iconURL(this.inside ? 'door' : goal.icon, { bg: '#ffd21a', ring: '#161616', size: 160 });
+      // v0.17: ONE safe house for this chase: the nearest reachable one (the dedicated safe house, or a hide spot / camp building)
+      const safe = this.pickSafe(p);
+      this.safe = safe; this.goal = safe; dg.goal = null;
+      dg.lit = [safe]; dg.marks.forEach(m => m.g.visible = false);
+      dg.hud.classList.add('on', 'chase'); dg.pic.src = iconURL('house', { bg: '#2fd15a', ring: '#0d3d1a', size: 160 });
     }
+    this.showSafe(true);
     ctx.Sfx.chaseMusic && ctx.Sfx.chaseMusic(true);
-    ctx.Narrator.play('drex_chase', { prio: 9 }); ctx.ui.flash('hide', '#c45a1e');
+    ctx.Narrator.play('drex_safe', { prio: 9 }); ctx.ui.flash('house', '#1f9a3a');
+  },
+  pickSafe(p) {
+    const ctx = this.ctx, dg = ctx.danger, ded = this.safeHouse && this.safeHouse.spot;
+    if (!ded) return dg.nearest(p);
+    // outdoors, if another hide spot is clearly closer to the hero (and not behind the lab), use it
+    if (!this.inside && ctx.realm === 'world') {
+      const dd = Math.hypot(p.x - ded.x, p.z - ded.z);
+      const n = dg.spots.reduce((b, s) => { const d = Math.hypot(p.x - s.x, p.z - s.z); return !b || d < b.d ? { s, d } : b; }, null);
+      if (n && n.d + 6 < dd) return n.s;
+    }
+    return ded;
+  },
+  showSafe(on) {
+    const sh = this.safeHouse; if (!sh) return;
+    const ded = this.safe === sh.spot;
+    sh.fx.visible = !!on && ded; sh.doorGlow.visible = !!on && ded;
+    const ctx = this.ctx;
+    if (on && ded && ctx.ui && ctx.ui.mapPin && !this.safePin) {
+      this.safePin = ctx.ui.mapPin({ x: SAFE.x, z: SAFE.z, id: 'safehouse' }, 'house', '#2fd15a', '#0d3d1a', 'safe', null);
+      this.safePin.style.pointerEvents = 'none';
+    }
+    if (!on && this.safePin) { this.safePin.remove(); this.safePin = null; }
   },
   exitHideSpot() { return { x: X0, z: Z0 + D / 2 + .6, r: 1.6, kind: 'exit', icon: 'door', exit: true }; },
   // keep the follow camera inside the clean room (behind the front wall, below the ceiling)
@@ -543,15 +616,26 @@ const drexlab = {
     this.state = kind === 'hide' ? 'leaving' : 'resetting'; this.endT = 0; this.endKind = kind;
     ctx.Sfx.drexAlarm(false); ctx.Sfx.chaseMusic && ctx.Sfx.chaseMusic(false);
     if (dg) { dg.marks.forEach(m => m.g.visible = false); dg.lit = []; dg.hud.className = ''; if (ctx.guide) ctx.guide.clear('danger'); }
+    this.showSafe(false);
     this.tapBtn.classList.remove('on');
+  },
+  pulseSafe() {
+    const sh = this.safeHouse; if (!sh || !sh.fx.visible) return;
+    const t = this.t, k = .5 + .5 * Math.sin(t * 5);
+    sh.beam.material.opacity = .2 + .2 * k;
+    sh.rings.forEach((r, i) => { const q = ((t * .8 + i * .5) % 1); r.scale.setScalar(1 + q * 1.2); r.material.opacity = .85 * (1 - q); });
+    sh.glow.material.opacity = .55 + .4 * k; sh.doorGlow.material.opacity = .45 + .45 * k;
   },
   hidden() {
     const ctx = this.ctx;
-    ctx.Narrator.play('drex_hide', { prio: 9 }); ctx.Sfx.chime();
-    ctx.points && ctx.points.add('hide_drex_' + Date.now(), 5, null, { icon: 'hide', color: '#ffd21a' });
+    const sh = this.safeHouse, atSafe = !!(sh && this.safe === sh.spot);
+    ctx.Narrator.play(atSafe ? 'drex_safe_win' : 'drex_hide', { prio: 9 }); ctx.Sfx.chime();
+    if (atSafe) { this.doorSlam = 1; ctx.Sfx.thud(); }
+    ctx.points && ctx.points.add('hide_drex_' + Date.now(), atSafe ? 10 : 5, null, { icon: atSafe ? 'house' : 'hide', color: atSafe ? '#2fd15a' : '#ffd21a' });
     this.endChase('hide');
   },
   caughtSoft() {
+    if (this.drex() && this.drex().root.visible) return this.startCutscene();
     const ctx = this.ctx;
     this.endChase('caught');
     ctx.Sfx.thud(); ctx.ui.fade(true); ctx.Narrator.play('drex_caught', { prio: 10 });
@@ -639,6 +723,7 @@ const drexlab = {
     A.button.position.y = 1.66 - this.btnK * .09;
     if (this.inside) this.setLights();
     A.chamberLight.intensity = this.inside ? 3 * open : 0;
+    if (this.doorSlam > 0) { this.doorSlam = Math.max(0, this.doorSlam - dt * .6); }
     // hero left the lab while the D-Rex was still coming (exit button) -> the D-Rex follows him out
     if (!this.inside && ctx.realm === 'world' && (this.state === 'chase' || this.state === 'emerge') && this.drexOut && this.drexOut.root.parent === this.room.group) this.toWorldDrex();
     this.updateSteam(dt);
@@ -662,18 +747,16 @@ const drexlab = {
     if (this.state === 'chase') {
       this.chaseT += dt; this.groanT -= dt;
       if (this.groanT <= 0) { this.groanT = 5 + Math.random() * 3; ctx.Sfx.drexGroan('groan'); }
-      // picture cue + glowing hide spots (outdoors) / the way out (inside)
-      if (dg) {
+      // v0.17: picture cue + green sparkle trail / screen-edge pointer to the ONE safe house (inside: to the way out)
+      if (dg && this.safe) {
         if (this.inside) {
-          if (ctx.guide) { }
+          const e = this.exitHideSpot();
+          if (ctx.guide) ctx.guide.set('danger', p, e, { color: 0x3dff6a, icon: 'house' });
         } else if (ctx.realm === 'world') {
-          const n = dg.spots.reduce((b, s) => { const d = Math.hypot(p.x - s.x, p.z - s.z); return !b || d < b.d ? { s, d } : b; }, null);
-          if (n && (!dg.lit.length || !dg.lit.includes(n.s)) && n.d > REACH_TMP) { }
-          if (!dg.lit.length) { const goal = dg.nearest(p); const ranked = dg.spots.map(s => ({ s, d: Math.hypot(p.x - s.x, p.z - s.z) })).sort((a, b) => a.d - b.d).slice(0, 3); dg.lit = ranked.map((r, i) => { dg.light(dg.marks[i], r.s, r.s.icon); return r.s; }); this.goal = goal; dg.hud.classList.add('on', 'chase'); dg.pic.src = iconURL(goal.icon, { bg: '#ffd21a', ring: '#161616', size: 160 }); }
-          const nn = dg.lit.concat(dg.spots).reduce((b, s) => { const d = Math.hypot(p.x - s.x, p.z - s.z); return !b || d < b.d ? { s, d } : b; }, null);
-          if (nn && ctx.guide) ctx.guide.set('danger', p, nn.s, { color: 0xff8a3d, icon: nn.s.icon || 'hide' });
-          dg.marks.forEach((m, i) => { if (!m.g.visible) return; const k = .7 + .3 * Math.sin(this.t * 4 + i); m.ring.scale.set(k, 1, k); });
+          if (!dg.lit.includes(this.safe)) dg.lit = [this.safe];
+          if (ctx.guide) ctx.guide.set('danger', p, this.safe, { color: 0x3dff6a, icon: 'house' });
         }
+        this.pulseSafe();
       }
       // hidden?
       if (this.checkHide(ctx)) { this.hidden(); }
@@ -699,6 +782,7 @@ const drexlab = {
       if (this.endT > (this.endKind === 'hide' ? 5.5 : .2)) this.resetLab();
     }
     this.animateDrex(dt, spd);
+    if (this.state === 'cutscene') { this.updateCutscene(dt); return; }
     if (this.inside) this.clampCamera(ctx);
   },
   placeTapBtn(show) {

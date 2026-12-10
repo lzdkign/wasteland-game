@@ -88,6 +88,10 @@ export const Sfx = {
   thud() { this.tone(90, .25, { g: .4, slide: .5 }); this.burst({ dur: .2, f: 300, q: .8, g: .35 }); },
   pop() { this.tone(660, .12, { g: .14, slide: 1.6 }); },
   whir() { this.tone(180, .9, { g: .06, type: 'sawtooth', slide: 1.5 }); },
+  // v0.17 D-Rex catch cutscene
+  drexGrab() { this.burst({ dur: .18, f: 220, q: .7, g: .45, type: 'lowpass' }); this.tone(70, .3, { g: .35, slide: .6 }); },
+  drexChomp() { this.burst({ dur: .09, f: 900, q: 1.2, g: .7 }); this.tone(120, .16, { g: .5, slide: .35 }); this.burst({ dur: .05, f: 2600, q: 2, g: .25 }); },
+  drexGulp() { this.tone(160, .42, { g: .45, slide: .3 }); this.tone(70, .5, { g: .3, at: .18, slide: .5 }); },
   creak() { this.tone(70 + Math.random() * 40, 1.6, { g: .05, type: 'sawtooth', slide: .7 }); },
   zip() { this.burst({ dur: .35, f: 2500, q: 2, g: .2 }); this.tone(300, .3, { g: .05, slide: 2 }); },
   // radiation siren: a slow two-tone wail (start/stop)
