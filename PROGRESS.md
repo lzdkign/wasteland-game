@@ -411,6 +411,33 @@ a1 lab, b1 alarm, c2 D-Rex reference, d3 D-Rex emerging) and `docs/drex-research
 - Screenshots: `/workspace/wasteland-game-shots/v15-lab.png`, `v15-alarm.png`,
   `v15-emerge.png`, `v15-world-chase.png`.
 
+## v0.16 — photoreal D-Rex + darker lab (Dec 10, 2026)
+Q's feedback on v0.15 (t49u): "I need the [D-Rex] to look more like a photo realistic,
+even if it looks exactly like a toy." Q added (t50u): "Check your work. I know you can
+make it ps5 quality graphics for the d Rex."
+- D-Rex model: new shape from image-to-3D (Tencent Hunyuan3D-2 via its Hugging Face Space,
+  shape only, from the c2 concept). Decimated to about 50k triangles. The mustard/brown
+  skin color was painted from the c2 views (side A, side B, front) and a generated top
+  view, then projected onto the mesh in Blender with occlusion-aware blending (the top
+  view fixed a pale seam down the rear spine). Detail normal map (scales, skin grain) and
+  a roughness map, plus a light clearcoat for a slightly wet look. Reuses the v0.15
+  27-bone rig; the jaw bone was moved into the lower jaw so the jaw opens. File:
+  `assets/creatures/drex.glb` (3.0 MB). License: Tencent Hunyuan3D-2 community license,
+  which allows personal non-commercial use.
+- In shape it is a clear improvement over the v0.15 metaball D-Rex (domed head, knuckle
+  arms, tiny chest arms, teeth). It is not yet "PS5 quality": the close-ups show a fairly
+  smooth dome, and under the red alarm light the skin turns flat orange/pink.
+- Lab: darker, greyer normal lighting and a deeper red alarm; the chamber light was
+  lowered (7 -> 3). The red exit button moves to the right edge, mid height, while inside
+  the D-Rex lab so it no longer covers the D-Rex in the doorway.
+- Tests: `tools/drex.mjs` all pass with the new model. `tools/lab.mjs` mixing checks
+  ("red+green boom", "all 15 mixes") fail intermittently (3 reruns: 3 failed, all pass,
+  1 failed). The mixing code (`js/games/lab.js`) is unchanged since v0.14; the bench
+  ignores taps while it is busy and the reaction is on a 650 ms timer, so under load
+  test taps get dropped. Not fixed yet.
+- Screenshots: `/workspace/wasteland-game-shots/v16-closeup.png`, `v16-emerge.png`,
+  `v16-chase.png`, `v16-lab-b.png`, `v16-alarm.png`, `v16-compare-c2.png`.
+
 ## NEXT
 The v0.14 lab is shipped. Possible follow-ups: more stations or mixes, and a portrait
 pass on a real iPhone.
