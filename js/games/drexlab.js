@@ -463,7 +463,11 @@ const drexlab = {
     const p = d.root.position;
     for (const [cx, cz, r] of [[PED.x, PED.z, 1.3 + 1.6], [-1.55, PED.z + 2.75, 1.2]]) {
       const dx = p.x - cx, dz = p.z - cz, dd = Math.hypot(dx, dz);
-      if (dd < r && dd > 1e-3) { p.x = cx + dx / dd * r; p.z = cz + dz / dd * r; }
+      if (dd < r && dd > 1e-3) {
+        p.x = cx + dx / dd * r; p.z = cz + dz / dd * r;
+        // head-on against the pedestal: slide sideways around it (always to the +x side) instead of stalling
+        if (dz < 0 && Math.abs(dx) < r * .6) p.x += (r * .6 - Math.abs(dx)) * .25 * (cx === PED.x ? 1 : 1);
+      }
     }
   },
 
