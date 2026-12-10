@@ -17,14 +17,14 @@ import { bindPress } from '../ui.js';
 import { glowSprite } from '../pickups.js';
 import { loadDrex, Drex } from '../drex.js';
 
-export const EXT = { x: 72, z: 95, ry: 0 };          // exterior building centre; door on the +z (south) face
+export const EXT = { x: 52, z: 80, ry: 0 };   // moved in from (72,95): there the door approach lay outside the walkable world radius (122)         // exterior building centre; door on the +z (south) face
 export const DLAB_AT = { x: 6000, z: 0 };            // interior, far away like the other interiors
 const W = 22, D = 28, H = 8.6;                        // interior size
 const X0 = DLAB_AT.x, Z0 = DLAB_AT.z;
 const DOOR_R = 3.9;                                  // containment door radius
 const PED = { x: 0, z: 0.6 };                         // pedestal
 const EW = 14, ED = 11, EH = 7.2;                     // exterior building size
-const DREX_SCALE = .56;                              // 7.8 m model -> ~4.4 m tall
+const DREX_SCALE = .8;                               // 7.8 m model -> ~6.2 m tall (fills the 7.8 m round door)
 const CHASE_SPD = 2.25, CHASE_SPD_OUT = 2.35;         // slow, limping; the explorer runs at 3.2
 
 function canvasTex(w, h, draw) {
@@ -255,10 +255,10 @@ function buildExterior(ctx) {
   B(EW, EH, ED, white, 0, EH / 2 - .3, 0);
   B(EW + .8, .7, ED + .8, concDark, 0, EH - .3, 0);
   // concrete pilasters on the front
-  for (const x of [-6, -3.4, 3.4, 6]) B(1.0, EH, .6, concrete, x, EH / 2 - .3, ED / 2 + .2);
+  for (const x of [-6.2, 6.2]) B(.9, EH, .5, concrete, x, EH / 2 - .3, ED / 2 + .2);
   // big round-topped entrance: dark doorway + steel frame
   const dw = 3.4, dh = 3.8;
-  const doorM = new THREE.MeshStandardMaterial({ color: 0x1d2226, roughness: .6, emissive: 0x9fd8ff, emissiveIntensity: .12 });
+  const doorM = new THREE.MeshStandardMaterial({ color: 0x8d949a, roughness: .35, metalness: .75 });
   const door = B(dw, dh, .2, doorM, 0, dh / 2 - .3, ED / 2 + .06);
   for (const sx of [-1, 1]) B(.35, dh + .3, .5, steel, sx * (dw / 2 + .17), dh / 2 - .3, ED / 2 + .2);
   B(dw + .7, .35, .5, steel, 0, dh - .1, ED / 2 + .2);
@@ -276,6 +276,8 @@ function buildExterior(ctx) {
   for (const sx of [-1, 1]) world.addBox(EXT.x + sx * (dw / 2 + side / 2), EXT.z + ED / 2 - .25, side / 2, .3, EXT.ry);
   world.addBox(EXT.x - EW / 2, EXT.z, .3, ED / 2, EXT.ry); world.addBox(EXT.x + EW / 2, EXT.z, .3, ED / 2, EXT.ry);
   world.addBox(EXT.x, EXT.z - ED / 2, EW / 2, .3, EXT.ry);
+  // closed steel door: solid for the hero (the walk-in zone is just in front of it); the D-Rex ignores colliders
+  world.addBox(EXT.x, EXT.z + ED / 2, dw / 2, .25, EXT.ry);
   return { g, door };
 }
 
@@ -285,15 +287,15 @@ const drexlab = {
   build(ctx) {
     if (this.built) return this; this.built = true; this.ctx = ctx;
     this.ext = buildExterior(ctx);
-    this.marker = beacon(ctx.scene, this.pos.x + 3.6, this.pos.z + 1.2, 'door', '#d8dde2');
+    this.marker = beacon(ctx.scene, this.pos.x - 4.2, this.pos.z + 1.6, 'door', '#d8dde2');
     this.room = buildInterior(ctx);
     // big invisible-ish tap target over the button (a DOM button placed on the projected 3D button)
     const tb = this.tapBtn = document.createElement('button'); tb.id = 'drexbtn'; tb.setAttribute('aria-label', 'red button');
     document.body.appendChild(tb); bindPress(tb, () => this.push());
     loadDrex().then(gl => {
       this.gltf = gl;
-      this.drexIn = new Drex(gl, DREX_SCALE); this.room.group.add(this.drexIn.root); this.drexIn.root.visible = false;
-      this.drexOut = new Drex(gl, DREX_SCALE); this.drexOut.root.visible = false; ctx.scene.add(this.drexOut.root);
+      // ONE D-Rex, re-parented between the lab room (local coords) and the world (world coords)
+      this.drexIn = this.drexOut = new Drex(gl, DREX_SCALE); this.room.group.add(this.drexIn.root); this.drexIn.root.visible = false;
     }).catch(e => console.warn('drex model', e && e.message));
     return this;
   },
@@ -427,7 +429,13 @@ const drexlab = {
       c.set(h.x + dx * t, h.y + 1 + dy * t, h.z + dz * t);
     }
   },
-  // ---------- D-Rex movement ----------
+  // move the D-Rex out into the world, just inside the lab building's doorway, facing out
+  toWorldDrex() {
+    const d = this.drexOut; if (!d) return;
+    this.ctx.scene.add(d.root);
+    const w = this.toWorld(0, ED / 2 - 2.2); d.root.position.set(w.x, heightAt(w.x, w.z), w.z); d.root.rotation.y = 0; d.root.visible = true;
+    this.outDelay = 1.0;
+  },
   drex() { return this.inside ? this.drexIn : this.drexOut; },
   drexWorldPos() { // world coords of the active D-Rex (same coordinate space as the hero in both realms)
     const d = this.drex(); if (!d) return null; return { x: d.root.position.x + (this.inside ? X0 : 0), z: d.root.position.z + (this.inside ? Z0 : 0) };
@@ -464,19 +472,19 @@ const drexlab = {
     for (let k = 0; k < n; k++) {
       const q = A.steam.find(q => q.life <= 0); if (!q) return;
       const a = Math.random() * Math.PI * 2, r = Math.random() * DOOR_R * .85;
-      q.s.position.set(Math.cos(a) * r, .3 + Math.random() * (DOOR_R * 1.4), -D / 2 + .4);
-      q.life = q.max = 2.6 + Math.random() * 2.2; q.vx = (Math.random() - .5) * 1.2; q.vy = .15 + Math.random() * .5; q.vz = 1.6 + Math.random() * 2.2;
-      q.size = 1.6 + Math.random() * 1.8; q.s.visible = true; q.s.material.rotation = Math.random() * 6.28;
+      q.s.position.set(Math.cos(a) * r, .15 + Math.random() * (DOOR_R * 1.1), -D / 2 + .4);
+      q.life = q.max = 3.2 + Math.random() * 2.4; q.vx = (Math.random() - .5) * .9; q.vy = .05 + Math.random() * .25; q.vz = 1.3 + Math.random() * 1.6;
+      q.size = 1.5 + Math.random() * 1.3; q.s.visible = true; q.s.material.rotation = Math.random() * 6.28;
     }
   },
   updateSteam(dt) {
     const A = this.room.A;
-    if (this.steamOn && this.inside) { this.steamAcc = (this.steamAcc || 0) + dt * 26; while (this.steamAcc >= 1) { this.steamAcc -= 1; this.emitSteam(1); } }
+    if (this.steamOn && this.inside && this.seq < 20) { this.steamAcc = (this.steamAcc || 0) + dt * 26; while (this.steamAcc >= 1) { this.steamAcc -= 1; this.emitSteam(1); } }
     for (const q of A.steam) {
       if (q.life <= 0) { if (q.s.visible) q.s.visible = false; continue; }
       q.life -= dt; const k = 1 - q.life / q.max;
       q.s.position.x += q.vx * dt; q.s.position.y += q.vy * dt; q.s.position.z += q.vz * dt; q.vz *= 1 - dt * .5;
-      q.s.scale.setScalar(q.size * (1 + k * 2.2));
+      q.s.scale.setScalar(q.size * (1 + k * 1.3));
       q.s.material.opacity = Math.sin(Math.min(1, k * 1.15) * Math.PI) * (this.redK > .3 ? .62 : .5);
     }
   },
@@ -521,9 +529,10 @@ const drexlab = {
     const ctx = this.ctx, A = this.room.A;
     this.state = 'idle'; this.seq = 0; this.redK = 0; this.steamOn = false; this.doorK = 0; this.roarDone = false;
     for (const q of A.steam) { q.life = 0; q.s.visible = false; }
-    if (this.drexIn) this.drexIn.root.visible = false;
-    if (this.drexOut) this.drexOut.root.visible = false;
+    if (this.drexIn) { this.room.group.add(this.drexIn.root); this.drexIn.root.visible = false; }
     ctx.Sfx.drexAlarm(false);
+    if (dg_clear(ctx)) { }
+    this.outDelay = 0;
     this.setLights();
   },
 
@@ -557,7 +566,7 @@ const drexlab = {
       if (this.armExit && p.z > Z0 + D / 2 + .55 && Math.abs(p.x - X0) < 1.35) {
         this.armExit = false;
         const chasing = this.state === 'chase' || this.state === 'emerge';
-        this.exit(() => { if (chasing && this.drexOut && this.drexIn) { const o = this.exitSpot(); const w = this.toWorld(0, ED / 2 - 1.5); this.drexOut.root.position.set(w.x, heightAt(w.x, w.z), w.z); this.drexOut.root.rotation.y = 0; this.drexOut.root.visible = true; this.drexIn.root.visible = false; this.outDelay = 1.2; } });
+        this.exit(() => { if (chasing) this.toWorldDrex(); });
         return;
       }
       // "Do not push!" when he walks up to the pedestal
@@ -568,7 +577,7 @@ const drexlab = {
     } else this.tapBtn.classList.remove('on');
 
     // ----- sequence -----
-    if (this.state === 'alarm') {
+    if (this.state === 'alarm' || this.state === 'emerge' || this.state === 'chase') {
       this.timeline(dt);
       if (this.seq >= 6.2 && this.drexIn && this.drexIn.root.visible) this.state = 'emerge';
     }
@@ -592,7 +601,9 @@ const drexlab = {
     const want = this.state === 'idle' ? 0 : 1; this.btnK = (this.btnK || 0) + (want - (this.btnK || 0)) * Math.min(1, dt * 8);
     A.button.position.y = 1.66 - this.btnK * .09;
     if (this.inside) this.setLights();
-    A.chamberLight.intensity = this.inside ? 18 * open : 0;
+    A.chamberLight.intensity = this.inside ? 7 * open : 0;
+    // hero left the lab while the D-Rex was still coming (exit button) -> the D-Rex follows him out
+    if (!this.inside && ctx.realm === 'world' && (this.state === 'chase' || this.state === 'emerge') && this.drexOut && this.drexOut.root.parent === this.room.group) this.toWorldDrex();
     this.updateSteam(dt);
 
     // ----- D-Rex emerge + chase -----
@@ -663,4 +674,5 @@ const drexlab = {
   },
 };
 const REACH_TMP = 14;
+function dg_clear(ctx) { const dg = ctx.danger; if (dg) { dg.marks.forEach(m => m.g.visible = false); dg.lit = []; dg.hud.className = ''; if (ctx.guide) ctx.guide.clear('danger'); } return true; }
 export default drexlab;
