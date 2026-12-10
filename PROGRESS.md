@@ -438,6 +438,30 @@ make it ps5 quality graphics for the d Rex."
 - Screenshots: `/workspace/wasteland-game-shots/v16-closeup.png`, `v16-emerge.png`,
   `v16-chase.png`, `v16-lab-b.png`, `v16-alarm.png`, `v16-compare-c2.png`.
 
+## v0.16.1 — D-Rex alarm lighting, skin detail, bigger D-Rex (Dec 10, 2026)
+- Alarm lighting: the two rotating beacons above the containment door now cast real red
+  spotlights that sweep the room and cast shadows. The flat red point lights were lowered
+  (26 -> 7), so the walls stay dark and the red reads as moving beams. The D-Rex gets its
+  own cool fill and key light (a separate light layer that only touches the D-Rex) and the
+  sky PMREM environment map, so in the red phase its mustard and brown stripes stay
+  readable instead of turning flat orange. Steam now tapers off after the D-Rex emerges.
+- Skin: a finer procedural scale/wrinkle detail normal (object-space voronoi + noise,
+  baked in Blender) was blended over the v0.16 baked normal, and the roughness map got
+  matching variation. In-game the normal strength went 1.2 -> 1.35 and the roughness
+  factor .66 -> .85. The change is subtle at gameplay distance.
+- Size: `DREX_SCALE` .8 -> .97, so the D-Rex is about 7.7 m tall (model 7.96 m). The round
+  containment door opening reaches about 7.95 m and the ceiling is 8.6 m, so it fits
+  without ducking. The outside building door is only 3.8 m tall, but the move outside
+  happens behind a fade.
+- The yellow round lab emblem on the outside front wall was moved to the left (x = -4.6)
+  so it no longer peeks over the D-Rex's back.
+- The orange circle with the tent icon that sometimes covered the D-Rex was the
+  chase-start "hide" flash (`#flash`, shown for 1.8 s when the chase starts). In the D-Rex
+  lab it now appears smaller in the upper left.
+- `tools/lab.mjs`: bottle taps now wait until the mixing bench is idle, which fixes the
+  intermittent mixing-check failures (2 reruns passed).
+- Tests: `tools/drex.mjs` all pass.
+
 ## NEXT
 The v0.14 lab is shipped. Possible follow-ups: more stations or mixes, and a portrait
 pass on a real iPhone.

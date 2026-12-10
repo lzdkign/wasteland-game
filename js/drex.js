@@ -24,7 +24,7 @@ export class Drex {
       if (o.isBone) this.B[o.name.replace(/[.]/g, '')] = o;
       if (o.isMesh) {
         o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false;
-        const mt = o.material; if (mt && mt.map) { mt.roughness = .66; mt.envMapIntensity = .8; if (mt.normalMap) mt.normalScale.set(1.2, 1.2); }
+        const mt = o.material; if (mt && mt.map) { mt.roughness = .85; mt.envMapIntensity = .8; if (mt.normalMap) mt.normalScale.set(1.35, 1.35); }
       }
     });
     m.updateMatrixWorld(true);

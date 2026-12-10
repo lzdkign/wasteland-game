@@ -25,7 +25,7 @@ const X0 = DLAB_AT.x, Z0 = DLAB_AT.z;
 const DOOR_R = 3.9;                                  // containment door radius
 const PED = { x: 0, z: 0.6 };                         // pedestal
 const EW = 14, ED = 11, EH = 7.2;                     // exterior building size
-const DREX_SCALE = .8;
+const DREX_SCALE = .97;                              // v0.16.1: 7.96 m model -> ~7.7 m tall (round containment door opening top ~7.95 m, ceiling 8.6 m)
 const DREX_LAYER = 3;                                  // lights on this layer only touch the D-Rex                               // 7.8 m model -> ~6.2 m tall (fills the 7.8 m round door)
 const CHASE_SPD = 2.25, CHASE_SPD_OUT = 2.35;         // slow, limping; the explorer runs at 3.2
 
