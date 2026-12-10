@@ -10,7 +10,7 @@
 //   Being caught is soft (fade, wake at the medic). Afterwards the lab resets so the button can be pushed again.
 import * as THREE from 'three';
 import { beacon } from './marker.js';
-import { heightAt, world } from '../world.js';
+import { heightAt, world, CAMP } from '../world.js';
 import { M } from '../materials.js';
 import { iconURL } from '../icons.js';
 import { bindPress } from '../ui.js';
@@ -19,7 +19,8 @@ import { loadDrex, Drex } from '../drex.js';
 
 export const EXT = { x: 52, z: 80, ry: 0 };   // moved in from (72,95): there the door approach lay outside the walkable world radius (122)         // exterior building centre; door on the +z (south) face
 export const DLAB_AT = { x: 6000, z: 0 };            // interior, far away like the other interiors
-const W = 22, D = 28, H = 8.6;                        // interior size
+const W = 22, D = 28, H = 8.6;
+const dw0 = 3.6;                                  // entrance doorway width
 const X0 = DLAB_AT.x, Z0 = DLAB_AT.z;
 const DOOR_R = 3.9;                                  // containment door radius
 const PED = { x: 0, z: 0.6 };                         // pedestal
@@ -496,8 +497,9 @@ const drexlab = {
     if (!dg) return false;
     if (ctx.realm === 'world') {
       if (dg.hidden(p)) return true;
-      // camp and the safe land also count as safe, like the zombie chase
-      if (dg.inSafe(p, ctx) === 'land') return true;
+      // camp is safe too; the open land is NOT (the D-Rex keeps chasing through the world until he hides)
+      if (Math.hypot(p.x - CAMP.x, p.z - CAMP.z) < 16) return true;
+      if (this.outGrace > 0) return false;
     }
     return false;
   },
@@ -558,12 +560,12 @@ const drexlab = {
       else {
         p.x = Math.min(b.x1 - .45, Math.max(b.x0 + .45, p.x)); p.z = Math.min(b.z1 - .45, Math.max(b.z0 + .45, p.z));
         // the doorway gap in the front wall
-        if (p.z > Z0 + D / 2 - .45 && Math.abs(p.x - X0) > 1.6 - .45) p.z = Z0 + D / 2 - .45;
+        if (p.z > Z0 + D / 2 - .45 && Math.abs(p.x - X0) > dw0 / 2 - .3) p.z = Z0 + D / 2 - .45;   // doorway is 3.6 m wide
       }
       // walk back out through the entrance (armed once you've stepped away from it)
       const de = Math.hypot(p.x - e.x, p.z - e.z);
       if (de > 1.6) this.armExit = true;
-      if (this.armExit && p.z > Z0 + D / 2 + .55 && Math.abs(p.x - X0) < 1.35) {
+      if (this.armExit && p.z > Z0 + D / 2 + .55 && Math.abs(p.x - X0) < dw0 / 2) {
         this.armExit = false;
         const chasing = this.state === 'chase' || this.state === 'emerge';
         this.exit(() => { if (chasing) this.toWorldDrex(); });
@@ -579,7 +581,7 @@ const drexlab = {
     // ----- sequence -----
     if (this.state === 'alarm' || this.state === 'emerge' || this.state === 'chase') {
       this.timeline(dt);
-      if (this.seq >= 6.2 && this.drexIn && this.drexIn.root.visible) this.state = 'emerge';
+      if (this.state === 'alarm' && this.seq >= 6.2 && this.drexIn && this.drexIn.root.visible) this.state = 'emerge';
     }
     const red = this.redK || 0;
     // doors slide apart from 1.6 s, open by 5 s; the room shakes while they grind
