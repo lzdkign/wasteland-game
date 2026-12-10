@@ -44,6 +44,8 @@ h1 { font-weight: 800; letter-spacing: .12em; text-transform: uppercase; font-si
 #action.on.pulse { animation: pulse .6s infinite; }
 #exit { position: fixed; top: calc(14px + var(--safe-t)); left: 50%; margin-left: -34px; width: 68px; height: 68px; border-radius: 50%; background: #d8342a; padding: 16px; z-index: 12; box-shadow: 0 4px 14px rgba(0,0,0,.4); display: none; }
 #exit.on { display: block; }
+/* v0.16: in the D-Rex lab the exit button moves to the right edge (mid height) so it doesn't cover the D-Rex in the doorway */
+body.drexlab-in #exit { left: auto; right: calc(22px + var(--safe-r)); margin-left: 0; top: 50%; margin-top: -34px; }
 #bubble { position: fixed; left: 0; top: 0; z-index: 9; width: 96px; height: 120px; border-radius: 18px; background: #fff; border: 6px solid #f2c318; box-shadow: 0 6px 18px rgba(0,0,0,.4); pointer-events: none; display: none; }
 #bubble.on { display: block; animation: bob 1s ease-in-out infinite; }
 #bubble .pic { position: absolute; inset: 4px; border-radius: 12px; background: center/cover no-repeat; }

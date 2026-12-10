@@ -91,9 +91,9 @@ function buildInterior(ctx) {
   const circle = (x, z, r) => colliders.push({ type: 'c', x: X0 + x, z: Z0 + z, r });
 
   const tt = tileTex(); tt.wrapS = tt.wrapT = THREE.RepeatWrapping; tt.repeat.set(W / 2.4, H / 2.4);
-  const wall = new THREE.MeshPhysicalMaterial({ map: tt, color: 0xffffff, roughness: .32, metalness: 0, clearcoat: .6, clearcoatRoughness: .2 });
+  const wall = new THREE.MeshPhysicalMaterial({ map: tt, color: 0xa8aeb4, roughness: .32, metalness: 0, clearcoat: .6, clearcoatRoughness: .2 });
   const ft = floorTex(); ft.wrapS = ft.wrapT = THREE.RepeatWrapping; ft.repeat.set(W / 3, D / 3);
-  const floor = new THREE.MeshPhysicalMaterial({ map: ft, color: 0xffffff, roughness: .14, metalness: .05, clearcoat: 1, clearcoatRoughness: .08 });
+  const floor = new THREE.MeshPhysicalMaterial({ map: ft, color: 0xa0a5aa, roughness: .14, metalness: .05, clearcoat: 1, clearcoatRoughness: .08 });
   const concrete = M.concrete2(0xa8a49c);
   const steel = new THREE.MeshStandardMaterial({ color: 0xb9bec3, roughness: .32, metalness: .85 });
   const steelDark = new THREE.MeshStandardMaterial({ color: 0x5d6368, roughness: .45, metalness: .7 });
@@ -124,6 +124,7 @@ function buildInterior(ctx) {
   for (let i = 0; i < 5; i++) { const z = -D / 2 + 3 + i * 5.4; box(W, 1.0, 1.1, concrete, 0, H - .5, z); }
   for (const sx of [-1, 1]) box(.9, .8, D, concrete, sx * 6.2, H - .4, 0);
   // tube lights between beams (white -> red on alarm)
+  A.wallM = wall; A.floorM = floor;
   A.tubes = [];
   const tubeM = () => new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xf4fbff, emissiveIntensity: 2.4, roughness: .4 });
   for (let i = 0; i < 4; i++) for (const sx of [-1, 1]) {
@@ -332,8 +333,10 @@ const drexlab = {
       const it = this.room; it.group.visible = true; ctx.world.colliders.push(...it.colliders);
       this.saveCam = { dist: ctx.controls.dist, pitch: ctx.controls.tPitch }; ctx.controls.dist = 5.4; ctx.controls.tPitch = .1;
       this.saveFog = { col: ctx.scene.fog ? ctx.scene.fog.color.getHex() : 0, den: ctx.scene.fog ? ctx.scene.fog.density : 0 };
-      ctx.scene.background = new THREE.Color(0xdfe3e6); if (ctx.scene.fog) { ctx.scene.fog.color.set(0xdfe3e6); ctx.scene.fog.density = .004; }
-      this.saveEnv = ctx.scene.environmentIntensity; ctx.scene.environmentIntensity = .55;
+      ctx.scene.background = new THREE.Color(0x2a2e33); if (ctx.scene.fog) { ctx.scene.fog.color.set(0x2a2e33); ctx.scene.fog.density = .008; }
+      this.saveEnv = ctx.scene.environmentIntensity; ctx.scene.environmentIntensity = .4;
+      const Lg = ctx.light; this.saveLight = { sun: Lg.sun.intensity, hemi: Lg.hemi.intensity }; Lg.sun.intensity = .45; Lg.hemi.intensity = .3;
+      document.body.classList.add('drexlab-in');
       this.setLights();
       ctx.place(it.entry.x, it.entry.z, it.entry.heading);
       ctx.Sfx.labHum && ctx.Sfx.labHum(true);
@@ -352,6 +355,8 @@ const drexlab = {
     if (this.saveCam) { ctx.controls.dist = this.saveCam.dist; ctx.controls.tPitch = this.saveCam.pitch; }
     if (this.saveFog && ctx.scene.fog) { ctx.scene.fog.color.setHex(this.saveFog.col); ctx.scene.fog.density = this.saveFog.den; }
     if (this.saveEnv != null) ctx.scene.environmentIntensity = this.saveEnv;
+    if (this.saveLight) { ctx.light.sun.intensity = this.saveLight.sun; ctx.light.hemi.intensity = this.saveLight.hemi; this.saveLight = null; }
+    document.body.classList.remove('drexlab-in');
     ctx.setOutdoors(true); ctx.realm = 'world'; ctx.realmOwner = null; this.inside = false; ctx.autoWalk = null;
     ctx.Sfx.labHum && ctx.Sfx.labHum(false);
     this.tapBtn.classList.remove('on');
@@ -364,8 +369,18 @@ const drexlab = {
   },
   setLights() {
     const A = this.room.A, red = this.redK || 0;
-    A.white.forEach(l => l.intensity = this.inside ? 26 * (1 - red * .93) : 0);
-    A.red.forEach(l => l.intensity = this.inside ? 95 * red : 0);
+    A.white.forEach(l => l.intensity = this.inside ? 24 * (1 - red * .85) : 0);
+    A.red.forEach(l => l.intensity = this.inside ? 26 * red : 0);
+    // darken the surfaces themselves on alarm so the red reads as deep cinematic red, not pastel pink
+    if (A.wallM) { const w = 1 - red * .8; A.wallM.color.setRGB(w, w * .9, w * .9); }
+    if (A.floorM) { const f = 1 - red * .75; A.floorM.color.setRGB(f, f * .9, f * .9); }
+    if (this.inside && this.saveLight) { const Lg = this.ctx.light; Lg.sun.intensity = this.saveLight.sun * (.26 - red * .2); Lg.hemi.intensity = this.saveLight.hemi * (.55 - red * .42); }
+    if (this.inside) this.ctx.scene.environmentIntensity = .4 - red * .28;
+    // cinematic: the room gets darker and redder as the alarm ramps in
+    if (this.inside) {
+      const bg = this.ctx.scene.background; if (bg && bg.isColor) bg.setRGB(.24 * (1 - red) + .11 * red, .26 * (1 - red) + .015 * red, .29 * (1 - red) + .015 * red);
+      if (this.ctx.scene.fog) this.ctx.scene.fog.color.copy(bg);
+    }
   },
   lightsOff() { const A = this.room.A; A.white.forEach(l => l.intensity = 0); A.red.forEach(l => l.intensity = 0); A.chamberLight.intensity = 0; },
 
@@ -607,7 +622,7 @@ const drexlab = {
     const want = this.state === 'idle' ? 0 : 1; this.btnK = (this.btnK || 0) + (want - (this.btnK || 0)) * Math.min(1, dt * 8);
     A.button.position.y = 1.66 - this.btnK * .09;
     if (this.inside) this.setLights();
-    A.chamberLight.intensity = this.inside ? 7 * open : 0;
+    A.chamberLight.intensity = this.inside ? 3 * open : 0;
     // hero left the lab while the D-Rex was still coming (exit button) -> the D-Rex follows him out
     if (!this.inside && ctx.realm === 'world' && (this.state === 'chase' || this.state === 'emerge') && this.drexOut && this.drexOut.root.parent === this.room.group) this.toWorldDrex();
     this.updateSteam(dt);
