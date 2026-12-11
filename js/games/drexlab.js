@@ -513,7 +513,7 @@ const drexlab = {
     sh.fx.visible = !!on && ded; sh.doorGlow.visible = !!on && ded;
     const ctx = this.ctx;
     if (on && ded && ctx.ui && ctx.ui.mapPin && !this.safePin) {
-      this.safePin = ctx.ui.mapPin({ x: SAFE.x, z: SAFE.z, id: 'safehouse' }, 'house', '#2fd15a', '#0d3d1a', 'safe', null);
+      this.safePin = ctx.ui.mapPin({ x: SAFE.x, z: SAFE.z, mx: SAFE.x + 17, mz: SAFE.z - 1, id: 'safehouse' }, 'house', '#2fd15a', '#0d3d1a', 'safe', null);
       this.safePin.style.pointerEvents = 'none';
     }
     if (!on && this.safePin) { this.safePin.remove(); this.safePin = null; }
