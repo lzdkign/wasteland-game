@@ -6,6 +6,7 @@ import * as THREE from 'three';
 
 const T_END = 6.4;
 // v0.17.1 palm point in the hand-bone local frame (found by placing marker spheres on the claw) and explorer waist height
+const JAW_WIDE = 0.8;
 const PALM_LOCAL = [0.1, 1.05, -1.0];
 const WAIST_H = .75;
 const sm = (a, b, t) => { const k = THREE.MathUtils.clamp((t - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
@@ -138,9 +139,10 @@ export const cutscene = {
     }
     // v0.17.1: + opens the jaw. The wide-open look (tested) needs ~2.6 rad in total, i.e. ~1.3 rad applied twice:
     // applying it in two half steps keeps the quaternion on the intended side.
-    const jawA = jaw * .62;
-    d.rot('jaw', new THREE.Vector3(1, 0, 0), jawA);
-    d.rot('jaw', new THREE.Vector3(1, 0, 0), jawA);
+    // v0.17.2: the ~2.6 rad (147 deg) applied before swung the lower jaw past open; Blender check shows ~45 deg (0.8 rad)
+    // gives a clear wide gape. jaw peaks at 2.1 during chomps -> scale so the peak is ~0.8 rad.
+    const jawA = jaw * (JAW_WIDE / 2.1);
+    if (jawA) d.rot('jaw', new THREE.Vector3(1, 0, 0), jawA);
 
     // ---- hero: follow the hand once grabbed, then disappear into the mouth ----
     if (t >= 1.3 && !C.grabbed) { C.grabbed = true; }
