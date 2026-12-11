@@ -103,7 +103,7 @@ const caught = await E(async () => {
 ok('button can be pushed again after reset', caught[0] === true);
 ok('standing still -> D-Rex catches him -> catch cutscene starts', caught[1].st === 'cutscene' && caught[1].ek === 'caught', JSON.stringify(caught[1]));
 const ph = caught[2];
-ok('cutscene: explorer hidden inside the mouth before the chomps', ph.find(p => p.t === 4.3).heroVis === false, JSON.stringify(ph));
+ok('cutscene: explorer still held at the open mouth before the first chomp closes, hidden by the swallow (v0.17.2)', ph.find(p => p.t === 4.3).heroVis === true && ph.find(p => p.t === 6.0).heroVis === false, JSON.stringify(ph));
 ok('cutscene: 2 chomps (v0.17.2: two slow weighty chomps)', ph.find(p => p.t === 6.0).chomps === 2, JSON.stringify(ph.map(p => p.chomps)));
 ok('cutscene: HUD hidden during the cutscene', ph.every(p => p.st !== 'cutscene' || p.hudHidden));
 const c2 = caught[3];

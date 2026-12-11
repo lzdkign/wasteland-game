@@ -11,9 +11,11 @@ const CURL_MAX = 0.8, CURL_SIGN = 1;
 // v0.17.2 timeline (seconds of cutscene time)
 const T_LIFT0 = 1.8, T_LIFT1 = 3.7;          // eased lift arc (~1.9 s)
 const T_HIDE = 4.2;                          // explorer disappears into the mouth
+const T_RELEASE = 5.0;                       // v0.17.2: hand keeps holding him at the mouth through the first chomp's open
 const T_CHOMP0 = 4.45, T_CHOMP1 = 6.05;       // two slow chomps
+const T_GONE = 5.0;                          // v0.17.2: hidden as the first chomp closes
 const T_GULP = 6.1, T_FADE = 6.95;
-const PALM_LOCAL = [0.1, 1.05, -1.0];
+const PALM_LOCAL = [0.1, 1.05, -0.62];
 const WAIST_H = .75;
 const sm = (a, b, t) => { const k = THREE.MathUtils.clamp((t - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
@@ -86,6 +88,22 @@ export const cutscene = {
     const hR = B0(d, 'handR'), toH = hp.clone().sub(d.root.getWorldPosition(new THREE.Vector3())); toH.y = 0; toH.normalize();
     const sd = new THREE.Vector3(toH.z, 0, -toH.x); const camSide = -(hR.clone().sub(d.root.getWorldPosition(new THREE.Vector3())).dot(sd) >= 0 ? 1 : -1);   // v0.17.1: palm side of the grabbing hand
     this.cut = { camSide, heroParent: fr.parent, heroPos0: hp, d, side: 'R', grabbed: false, hidden: false, chomps: 0, gulped: false, faded: false, done: false, heroScale: fr.scale.clone() };
+    // v0.17.2: the rig has no fingers long enough to wrap him, so three curved claw-fingers (skin coloured) are added for the
+    // cutscene only; they swing in from the palm side and close around his waist, and ride with him through the lift.
+    {
+      const grp = new THREE.Group(); grp.name = 'cutGripFingers';
+      const mat = new THREE.MeshStandardMaterial({ color: 0xd9b48c, roughness: .75 });
+      const R = .33, tube = .095, arc = 2.9, fingers = [];
+      for (let i = 0; i < 3; i++) {
+        const piv = new THREE.Group(); grp.add(piv);
+        piv.add(new THREE.Mesh(new THREE.TorusGeometry(R, tube * (1 - i * .06), 8, 28, arc), mat));
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(tube * 1.05, .2, 8), mat);
+        tip.position.set(Math.cos(arc) * R, Math.sin(arc) * R, 0); tip.rotation.z = arc; piv.add(tip);
+        fingers.push(piv);
+      }
+      grp.visible = false; ctx.scene.add(grp);
+      this.cut.grip = { grp, fingers, arc };
+    }
     this.cutSkip = () => { if (this.state === 'cutscene') this.cutT = Math.max(this.cutT, T_FADE); };
     if (!this._cutTap) { this._cutTap = true; window.addEventListener('pointerdown', () => { if (this.state === 'cutscene' && this.cutT > .4) this.cutSkip(); }, true); }
   },
@@ -118,7 +136,7 @@ export const cutscene = {
     const pole = rootP.clone().addScaledVector(right, side === 'R' ? 6 : -6).addScaledVector(fwd, 2).add(new THREE.Vector3(0, 3, 0));
         // arc: the hand rises a little higher in the middle of the lift, so the path is a smooth arc, not a straight line
     handT.y += Math.sin(Math.PI * lift) * .7;
-    if (up && fore && hand && t < T_HIDE) ik2(up, fore, hand, handT, pole, reach);
+    if (up && fore && hand && t < T_RELEASE) ik2(up, fore, hand, handT, pole, reach);
 
     // neck/head dip toward the hero while reaching, then raise to meet him
     const dip = reach * (1 - lift);
@@ -181,7 +199,7 @@ export const cutscene = {
       const target = faceYaw.multiply(qUp);
       fr.quaternion.slerp(target, k);
     }
-    if (t >= T_HIDE && !C.hidden) { C.hidden = true; fr.visible = false; }
+    if (t >= T_GONE && !C.hidden) { C.hidden = true; fr.visible = false; }   // v0.17.2: stays held at the open mouth until the first chomp closes
     // chomp sounds at each jaw close
     if (chompWin) {
       const per = (T_CHOMP1 - T_CHOMP0) / 2;
@@ -229,12 +247,44 @@ export const cutscene = {
     if (this.inside) { // stay inside the clean room
       cp.x = THREE.MathUtils.clamp(cp.x, 6000 - 10.4, 6000 + 10.4); cp.z = THREE.MathUtils.clamp(cp.z, -13.2, 13.2); cp.y = Math.min(cp.y, 7.6);
     }
+    // v0.17.2: chomp/swallow: side 3/4 view at head height framing the whole head, the open jaws and the explorer held at the mouth
+    const sideK = sm(3.55, 4.3, t);
+    if (sideK > 0) {
+      const jawNow = jawB.getWorldPosition(new THREE.Vector3());
+      const tgt = headNow.clone().lerp(jawNow, .6);
+      const sc = tgt.clone().addScaledVector(right, -4.5).addScaledVector(fwd, 4.0);
+      if (this.inside) { sc.x = THREE.MathUtils.clamp(sc.x, 6000 - 10.4, 6000 + 10.4); sc.z = THREE.MathUtils.clamp(sc.z, -13.2, 13.2); }
+      cp.lerp(sc, sideK); focus.lerp(tgt, sideK);
+    }
     // v0.17.2: smooth handheld drift (sums of slow sines, no per-frame random jitter), stronger on the chomps
     const amp = .02 + .06 * (chompWin ? 1 : 0) + .03 * sm(T_GULP, T_GULP + .3, t) * (1 - sm(T_FADE, T_END, t));
     cp.x += amp * (Math.sin(t * 2.3) * .6 + Math.sin(t * 5.1 + 1.7) * .4);
     cp.y += amp * (Math.sin(t * 1.9 + .8) * .6 + Math.sin(t * 4.3 + 2.9) * .4);
     cam.position.copy(cp); cam.lookAt(focus);
     cam.rotation.z += Math.sin(t * 1.3) * .012 + (chompWin ? .008 * Math.sin(t * 3.7) : 0);
+    // grip fingers: after the camera is placed so they close on the side facing the camera
+    if (C.grip) {
+      const Gp = C.grip, fingers = Gp.fingers;
+      const show = t > .95 && fr.visible && !C.hidden;
+      Gp.grp.visible = show;
+      if (show) {
+        fr.updateWorldMatrix(true, false);
+        const close = sm(1.05, 1.8, t);
+        const up = new THREE.Vector3(0, 1, 0).applyQuaternion(fr.getWorldQuaternion(new THREE.Quaternion())).normalize();
+        const feet = fr.getWorldPosition(new THREE.Vector3());
+        const toCam = cam.position.clone().sub(feet); toCam.addScaledVector(up, -toCam.dot(up));
+        if (toCam.lengthSq() < 1e-6) toCam.set(0, 0, 1); toCam.normalize();
+        const yA = new THREE.Vector3().crossVectors(up, toCam).normalize();
+        const Q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(toCam, yA, up));
+        fingers.forEach((piv, i) => {
+          piv.position.copy(feet).addScaledVector(up, .6 + i * .2);
+          // open: swung back toward the palm and wider; closed: arc centred on the camera-facing side of his waist
+          const open = 1.5 * (1 - close);
+          piv.quaternion.copy(Q).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Gp.arc / 2 + open + (i - 1) * .1));
+          piv.scale.setScalar(THREE.MathUtils.lerp(1.4, 1, close));
+        });
+      }
+    }
   },
 
   finishCutscene() {
@@ -242,6 +292,7 @@ export const cutscene = {
     const fr = ctx.hero.fig.root;
     fr.visible = true; if (C && C.heroScale) fr.scale.copy(C.heroScale); fr.quaternion.identity();
     const d = C && C.d; if (d && d.B.neck) d.B.neck.scale.set(1, 1, 1);
+    if (C && C.grip) { C.grip.grp.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); C.grip.fingers[0].children[0].material.dispose(); C.grip.grp.removeFromParent(); }
     if (this.inside) this.leaveRealm(true);
     const m = ctx.area.medic; ctx.place(m.x, m.z + 2.2, Math.PI);
     ctx.Narrator.play('drex_gulp', { prio: 10 });

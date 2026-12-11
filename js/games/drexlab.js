@@ -292,7 +292,8 @@ function buildInterior(ctx) {
   // ---- lights ----
   A.white = []; A.red = [];
   for (const [x, z] of [[-5, 7], [5, 7], [-5, -4], [5, -4]]) {
-    const w = new THREE.PointLight(0xf2f8ff, 0, 34, 1.0); w.position.set(X0 + x, 6.6, Z0 + z); w.userData.keep = true; ctx.scene.add(w); A.white.push(w);
+    const w = new THREE.PointLight(0xe6f1ff, 0, 12, 2);   // v0.17.2: shorter reach -> pools of cold light under the strips
+    w.position.set(X0 + x, 6.6, Z0 + z); w.userData.keep = true; ctx.scene.add(w); A.white.push(w);
     const r = new THREE.PointLight(0xff1a0c, 0, 40, .8); r.position.set(X0 + x, 6.2, Z0 + z); r.userData.keep = true; ctx.scene.add(r); A.red.push(r);
   }
   // v0.16.1: cool neutral fill + soft key on the D-Rex only (light layers): keeps its mustard/brown readable in the red alarm
@@ -433,16 +434,16 @@ const drexlab = {
   },
   setLights() {
     const A = this.room.A, red = this.redK || 0;
-    A.white.forEach(l => l.intensity = this.inside ? 6 * (1 - red * .92) : 0);   // v0.17.1: low-key cold strips before the alarm
+    A.white.forEach(l => l.intensity = this.inside ? 24 * (1 - red * .92) : 0);   // v0.17.2: brighter pools, darker between   // v0.17.1: low-key cold strips before the alarm
     A.red.forEach(l => { l.color.setHex(0xd8100a); l.intensity = this.inside ? 11 * red : 0; });   // v0.17.1: deeper red   // v0.16.1: low ambient red; the sweeping beacon spots carry the red
     if (A.beacons) A.beacons.forEach(b => { if (b.spot) b.spot.intensity = this.inside ? 900 * red : 0; });
     if (A.fill) A.fill.intensity = this.inside ? .55 + .35 * red : 0;
     if (A.key) A.key.intensity = this.inside ? .9 + .6 * red : 0;
     // darken the surfaces themselves on alarm so the red reads as deep cinematic red, not pastel pink
-            if (this.inside && this.saveLight) { const Lg = this.ctx.light; Lg.sun.intensity = this.saveLight.sun * (.08 - red * .06); Lg.hemi.intensity = this.saveLight.hemi * (.16 - red * .12); }
-    if (A.wallM) { const w = (1 - red * .8) * .42; A.wallM.color.setRGB(w * .94, w * .97, w); }
-    if (A.floorM) { const f = (1 - red * .75) * .3; A.floorM.color.setRGB(f * .94, f * .97, f); }
-    if (this.inside) this.ctx.scene.environmentIntensity = .12 - red * .09;   // v0.17.1: darker, moodier
+            if (this.inside && this.saveLight) { const Lg = this.ctx.light; Lg.sun.intensity = this.saveLight.sun * (.08 - red * .06); Lg.hemi.intensity = this.saveLight.hemi * (.05 - red * .04); }
+    if (A.wallM) { const w = (1 - red * .8) * .27; A.wallM.color.setRGB(w * .94, w * .97, w); }   // v0.17.2: darker walls
+    if (A.floorM) { const f = (1 - red * .75) * .2; A.floorM.color.setRGB(f * .94, f * .97, f); }   // v0.17.2: darker floor
+    if (this.inside) this.ctx.scene.environmentIntensity = .07 - red * .05;   // v0.17.1: darker, moodier
     // cinematic: the room gets darker and redder as the alarm ramps in
     if (this.inside) {
       const bg = this.ctx.scene.background; if (bg && bg.isColor) bg.setRGB(.05 * (1 - red) + .05 * red, .06 * (1 - red) + .005 * red, .08 * (1 - red) + .005 * red);
@@ -723,7 +724,7 @@ const drexlab = {
     this.room.group.position.x = X0 + (shaking ? (Math.random() - .5) * .07 : 0);
     this.room.group.position.y = shaking ? (Math.random() - .5) * .04 : 0;
     // lights + tubes + beacons
-    A.tubes.forEach(m => { if (red < .01) m.material.emissive.setRGB(.78, .9, 1); else m.material.emissive.setRGB(1, 1 - red * .95, 1 - red * .97); m.material.emissiveIntensity = 1.9 * (1 - red) + red * 3.0 * (Math.sin(this.t * 9) > -.3 ? 1 : .25); });
+    A.tubes.forEach((m, i) => { if (red < .01) m.material.emissive.setRGB(.78, .9, 1); else m.material.emissive.setRGB(1, 1 - red * .95, 1 - red * .97); m.material.emissiveIntensity = (i % 3 === 2 ? .12 : 1.9) * (1 - red) + red * 3.0 * (Math.sin(this.t * 9) > -.3 ? 1 : .25); });   // v0.17.2: before the alarm every third strip is off -> pools and shadow
     A.status.forEach(m => { m.material.emissive.setHex(red > .5 ? 0xff2010 : 0x33ff66); m.material.color.setHex(red > .5 ? 0xff2010 : 0x33ff66); });
     A.beacons.forEach((b, i) => { if (b.spot) b.spot.visible = red > .02; b.spin.rotation.y += dt * (2.4 + i * .3) * (red > .05 ? 1 : 0); b.lampM.emissiveIntensity = red * 3.2; b.glow.material.opacity = red * .8; b.spin.children.forEach(c => { if (c.material) c.material.opacity = red * .55; }); });
     A.button.material.emissiveIntensity = .6 + (this.state === 'idle' ? .35 + .35 * Math.sin(this.t * 3) : 1.2);
