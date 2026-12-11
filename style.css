@@ -452,3 +452,8 @@ body.labopen #labbar { display: none; }
 @keyframes drexpulse { 0%, 100% { transform: scale(.92); opacity: .55; } 50% { transform: scale(1.06); opacity: 1; } }
 /* v0.17: cinematic cutscene hides the HUD */
 body.drexcut #exit, body.drexcut #flash, body.drexcut .tr, body.drexcut #stick, body.drexcut #joy, body.drexcut #action, body.drexcut #flashbtn, body.drexcut #hidehud, body.drexcut #guideptr, body.drexcut .tl, body.drexcut #huntbar, body.drexcut #caption, body.drexcut #hud, body.drexcut #bubble { opacity: 0 !important; transition: opacity .3s; }
+/* v0.17.2: cinematic letterbox bars during the D-Rex catch cutscene */
+body.drexcut::before, body.drexcut::after { content: ''; position: fixed; left: 0; right: 0; height: 11vh; background: #000; z-index: 44; pointer-events: none; animation: drexbar .6s ease-out both; }
+body.drexcut::before { top: 0; transform-origin: top; }
+body.drexcut::after { bottom: 0; transform-origin: bottom; }
+@keyframes drexbar { from { transform: scaleY(0); } to { transform: scaleY(1); } }

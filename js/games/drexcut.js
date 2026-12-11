@@ -7,6 +7,7 @@ import * as THREE from 'three';
 const T_END = 6.4;
 // v0.17.1 palm point in the hand-bone local frame (found by placing marker spheres on the claw) and explorer waist height
 const JAW_WIDE = 0.8;
+const CURL_MAX = 0.8, CURL_SIGN = 1;
 const PALM_LOCAL = [0.1, 1.05, -1.0];
 const WAIST_H = .75;
 const sm = (a, b, t) => { const k = THREE.MathUtils.clamp((t - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
@@ -144,6 +145,11 @@ export const cutscene = {
     const jawA = jaw * (JAW_WIDE / 2.1);
     if (jawA) d.rot('jaw', new THREE.Vector3(1, 0, 0), jawA);
 
+    // v0.17.2: claw bones (added to the glb) curl the three claws as the hand closes on him, and relax as he goes into the mouth
+    {
+      const curl = sm(1.15, 1.75, t) * (1 - sm(3.3, 3.6, t));
+      for (const k of ['clawAR', 'clawBR', 'clawCR']) if (B[k]) d.rot(k, new THREE.Vector3(1, 0, 0), CURL_SIGN * CURL_MAX * curl);
+    }
     // ---- hero: follow the hand once grabbed, then disappear into the mouth ----
     if (t >= 1.3 && !C.grabbed) { C.grabbed = true; }
     if (C.grabbed && !C.hidden && hand) {
