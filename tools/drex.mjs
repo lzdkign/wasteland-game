@@ -95,7 +95,7 @@ const caught = await E(async () => {
   window.__until(l => l.state === 'cutscene' || l.state === 'resetting' || l.state === 'leaving', 1500);
   const a = window.__S();
   const phases = [];
-  for (const t of [1.0, 1.8, 3.0, 4.3, 5.4]) { while (L.state === 'cutscene' && L.cutT < t) G.step(1, 1 / 60); phases.push({ t, st: L.state, heroVis: G.hero.fig.root.visible, chomps: L.cut ? L.cut.chomps : null, hudHidden: document.body.classList.contains('drexcut') }); }
+  for (const t of [1.0, 1.8, 3.0, 4.3, 6.0]) { while (L.state === 'cutscene' && L.cutT < t) G.step(1, 1 / 60); phases.push({ t, st: L.state, heroVis: G.hero.fig.root.visible, chomps: L.cut ? L.cut.chomps : null, hudHidden: document.body.classList.contains('drexcut') }); }
   while (L.state === 'cutscene') G.step(1, 1 / 60);
   await new Promise(r => setTimeout(r, 800)); G.step(5);
   return [pushed, a, phases, window.__S()];
@@ -104,7 +104,7 @@ ok('button can be pushed again after reset', caught[0] === true);
 ok('standing still -> D-Rex catches him -> catch cutscene starts', caught[1].st === 'cutscene' && caught[1].ek === 'caught', JSON.stringify(caught[1]));
 const ph = caught[2];
 ok('cutscene: explorer hidden inside the mouth before the chomps', ph.find(p => p.t === 4.3).heroVis === false, JSON.stringify(ph));
-ok('cutscene: 3 chomps', ph.find(p => p.t === 5.4).chomps === 3, JSON.stringify(ph.map(p => p.chomps)));
+ok('cutscene: 2 chomps (v0.17.2: two slow weighty chomps)', ph.find(p => p.t === 6.0).chomps === 2, JSON.stringify(ph.map(p => p.chomps)));
 ok('cutscene: HUD hidden during the cutscene', ph.every(p => p.st !== 'cutscene' || p.hudHidden));
 const c2 = caught[3];
 ok('caught -> funny gulp line, wakes up at the medic tent, lab reset', c2.realm === 'world' && c2.st === 'idle' && Math.hypot(c2.hero[0] + 12, c2.hero[1] - 92.7) < 4 && (c2.narr === 'drex_gulp' || c2.last === 'drex_gulp'), JSON.stringify(c2));

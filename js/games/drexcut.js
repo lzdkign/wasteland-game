@@ -4,10 +4,15 @@
 // and he wakes at the medic tent. Not gory: no blood, the explorer stays whole. ~6 s, tap to skip.
 import * as THREE from 'three';
 
-const T_END = 6.4;
+const T_END = 7.6;
 // v0.17.1 palm point in the hand-bone local frame (found by placing marker spheres on the claw) and explorer waist height
 const JAW_WIDE = 0.8;
 const CURL_MAX = 0.8, CURL_SIGN = 1;
+// v0.17.2 timeline (seconds of cutscene time)
+const T_LIFT0 = 1.8, T_LIFT1 = 3.7;          // eased lift arc (~1.9 s)
+const T_HIDE = 4.2;                          // explorer disappears into the mouth
+const T_CHOMP0 = 4.45, T_CHOMP1 = 6.05;       // two slow chomps
+const T_GULP = 6.1, T_FADE = 6.95;
 const PALM_LOCAL = [0.1, 1.05, -1.0];
 const WAIST_H = .75;
 const sm = (a, b, t) => { const k = THREE.MathUtils.clamp((t - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
@@ -81,14 +86,14 @@ export const cutscene = {
     const hR = B0(d, 'handR'), toH = hp.clone().sub(d.root.getWorldPosition(new THREE.Vector3())); toH.y = 0; toH.normalize();
     const sd = new THREE.Vector3(toH.z, 0, -toH.x); const camSide = -(hR.clone().sub(d.root.getWorldPosition(new THREE.Vector3())).dot(sd) >= 0 ? 1 : -1);   // v0.17.1: palm side of the grabbing hand
     this.cut = { camSide, heroParent: fr.parent, heroPos0: hp, d, side: 'R', grabbed: false, hidden: false, chomps: 0, gulped: false, faded: false, done: false, heroScale: fr.scale.clone() };
-    this.cutSkip = () => { if (this.state === 'cutscene') this.cutT = Math.max(this.cutT, 5.7); };
+    this.cutSkip = () => { if (this.state === 'cutscene') this.cutT = Math.max(this.cutT, T_FADE); };
     if (!this._cutTap) { this._cutTap = true; window.addEventListener('pointerdown', () => { if (this.state === 'cutscene' && this.cutT > .4) this.cutSkip(); }, true); }
   },
 
   updateCutscene(dt) {
     const ctx = this.ctx, C = this.cut; if (!C) return;
     // slow-mo: the animation runs at 0.85x of real time
-    this.cutT += dt * .85; const t = this.cutT;
+    this.cutT += dt; const t = this.cutT;   // v0.17.2: real time (was .85x slow-mo), phases eased below
     const d = C.d, B = d.B, hero = ctx.hero, fr = hero.fig.root;
     d.update(dt, 0);
     d.root.updateMatrixWorld(true);
@@ -101,9 +106,9 @@ export const cutscene = {
     const headB = B.head, jawB = B.jaw;
 
     // ---- phase weights ----
-    const reach = sm(0, 1.3, t);                 // arm reaches down/out to the hero
-    const lift = sm(1.5, 3.0, t);                // lifts him up to the face
-    const mouthOpen = sm(2.6, 3.3, t) * (1 - sm(3.55, 3.8, t));
+    const reach = sm(0, 1.2, t);                 // arm reaches down/out to the hero
+    const lift = sm(T_LIFT0, T_LIFT1, t);        // v0.17.2: lifts him up to the face over ~1.9 s, eased
+    const mouthOpen = sm(3.5, 4.1, t) * (1 - sm(4.25, 4.45, t));
 
     // target for the hand: on the hero (ground) -> in front of the mouth
     const headP = headB.getWorldPosition(new THREE.Vector3());
@@ -111,7 +116,9 @@ export const cutscene = {
     const grabAt = heroP.clone().add(new THREE.Vector3(0, .9, 0));
     const handT = grabAt.clone().lerp(mouth, lift);
     const pole = rootP.clone().addScaledVector(right, side === 'R' ? 6 : -6).addScaledVector(fwd, 2).add(new THREE.Vector3(0, 3, 0));
-    if (up && fore && hand && t < 3.8) ik2(up, fore, hand, handT, pole, reach);
+        // arc: the hand rises a little higher in the middle of the lift, so the path is a smooth arc, not a straight line
+    handT.y += Math.sin(Math.PI * lift) * .7;
+    if (up && fore && hand && t < T_HIDE) ik2(up, fore, hand, handT, pole, reach);
 
     // neck/head dip toward the hero while reaching, then raise to meet him
     const dip = reach * (1 - lift);
@@ -119,21 +126,24 @@ export const cutscene = {
     d.rot('head', new THREE.Vector3(1, 0, 0), dip * .2);
 
     // jaw: opens wide, then chomps: wide open -> SNAP shut -> hold, 3 times, with a head shake on each snap
-    let jaw = mouthOpen * 1.2;
-    const chompWin = t > 3.8 && t < 5.3;
-    let snap = 0;
+    let jaw = mouthOpen * 2.1;
+    // v0.17.2: two slow, weighty chomps: open wide (eased), close firmly, hold shut
+    const chompWin = t > T_CHOMP0 && t < T_CHOMP1;
+    let snap = 0, chompIdx = 0;
     if (chompWin) {
-      const c = ((t - 3.8) / 1.5 * 3) % 1;          // 0..1 within one chomp
-      // open slowly (0 -> .55), snap shut (.55 -> .68), stay shut (.68 -> 1)
+      const per = (T_CHOMP1 - T_CHOMP0) / 2;
+      chompIdx = Math.min(1, Math.floor((t - T_CHOMP0) / per));
+      const c = ((t - T_CHOMP0) / per) % 1;
       let open;
-      if (c < .55) open = sm(0, .55, c);
-      else if (c < .68) open = 1 - sm(.55, .68, c);
-      else open = 0;
+      if (c < .45) open = sm(0, .45, c);             // open wide
+      else if (c < .58) open = 1;                   // hold open
+      else if (c < .72) { const k = (c - .58) / .14; open = 1 - k * k; }   // firm close (accelerating)
+      else open = 0;                                // hold shut
       jaw = 2.1 * open;
-      snap = (c >= .55 && c < .8) ? Math.sin((c - .55) / .25 * Math.PI) : 0;
+      snap = (c >= .68 && c < .9) ? Math.sin((c - .68) / .22 * Math.PI) : 0;
     }
     if (snap > 0) {
-      const n = Math.floor((t - 3.8) / 0.5 * 3);
+      const n = chompIdx;
       d.rot('head', new THREE.Vector3(0, 1, 0), snap * .22 * Math.sin(n * 2.1 + t * 30));
       d.rot('head', new THREE.Vector3(0, 0, 1), snap * .12 * Math.sin(t * 37));
       d.rot('neck', new THREE.Vector3(0, 1, 0), snap * .1 * Math.sin(t * 30));
@@ -151,13 +161,13 @@ export const cutscene = {
       for (const k of ['clawAR', 'clawBR', 'clawCR']) if (B[k]) d.rot(k, new THREE.Vector3(1, 0, 0), CURL_SIGN * CURL_MAX * curl);
     }
     // ---- hero: follow the hand once grabbed, then disappear into the mouth ----
-    if (t >= 1.3 && !C.grabbed) { C.grabbed = true; }
+    if (t >= 1.2 && !C.grabbed) { C.grabbed = true; }
     if (C.grabbed && !C.hidden && hand) {
       // v0.17.1: put the explorer IN the hand: his waist sits at a palm point in hand-bone local space, his body along
       // world up but tilted with the hand, so the claws wrap around his waist. Blend in from where he stood.
       hand.updateWorldMatrix(true, false);
       const palm = new THREE.Vector3(...PALM_LOCAL).applyMatrix4(hand.matrixWorld);
-      const k = sm(1.25, 1.7, t);
+      const k = sm(1.15, 1.6, t);
       const waist = palm;
       // body axis: mostly world up, leaning with the hand's claw axis
       const clawAxis = new THREE.Vector3(0, 1, 0).transformDirection(hand.matrixWorld);
@@ -171,17 +181,20 @@ export const cutscene = {
       const target = faceYaw.multiply(qUp);
       fr.quaternion.slerp(target, k);
     }
-    if (t >= 3.55 && !C.hidden) { C.hidden = true; fr.visible = false; }
+    if (t >= T_HIDE && !C.hidden) { C.hidden = true; fr.visible = false; }
     // chomp sounds at each jaw close
     if (chompWin) {
-      const c = Math.floor((t - 3.8) / 1.4 * 3 + .5);
-      if (c > C.chomps && c <= 3) { C.chomps = c; ctx.Sfx.drexChomp(); }
+      const per = (T_CHOMP1 - T_CHOMP0) / 2;
+      const c = Math.floor((t - T_CHOMP0) / per - .68) + 1;   // count at each close
+      if (c > C.chomps && c <= 2 && t >= T_CHOMP0 + .68 * per) { C.chomps = c; ctx.Sfx.drexChomp(); }
     }
     // swallow: gulp + throat bulge (scale the neck bone a little)
-    if (t >= 5.2 && !C.gulped) { C.gulped = true; ctx.Sfx.drexGulp(); }
-    if (B.neck) { const b = Math.sin(sm(5.2, 5.9, t) * Math.PI); B.neck.scale.set(1 + .22 * b, 1 + .1 * b, 1 + .22 * b); }
+    if (t >= T_GULP && !C.gulped) { C.gulped = true; ctx.Sfx.drexGulp(); }
+    // swallow: head tips up then settles while the throat bulge travels down
+    { const g = sm(T_GULP, T_GULP + .8, t); if (g > 0) { d.rot('head', new THREE.Vector3(1, 0, 0), -Math.sin(g * Math.PI) * .18); d.rot('neck', new THREE.Vector3(1, 0, 0), -Math.sin(g * Math.PI) * .1); } }
+    if (B.neck) { const b = Math.sin(sm(T_GULP, T_GULP + .8, t) * Math.PI); B.neck.scale.set(1 + .22 * b, 1 + .1 * b, 1 + .22 * b); }
     // fade to black
-    if (t >= 5.7 && !C.faded) { C.faded = true; ctx.ui.fade(true); }
+    if (t >= T_FADE && !C.faded) { C.faded = true; ctx.ui.fade(true); }
     if (t >= T_END && !C.done) { C.done = true; this.finishCutscene(); return; }
 
     // ---- camera: three-quarter view of the D-Rex's face/chest, low angle looking up, follows the lift ----
@@ -198,24 +211,27 @@ export const cutscene = {
     if (chompCam > 0) focus.lerp(headNow.clone().addScaledVector(fwd, 1.3).add(new THREE.Vector3(0, -.7, 0)), chompCam);
     const sideSign = C.camSide || 1;
     let dist = THREE.MathUtils.lerp(8.0, 5.6, Math.max(lift, sm(3.0, 3.8, t)));
-    dist = THREE.MathUtils.lerp(dist, 4.0, chompCam);
+    dist *= 1 - .1 * sm(0, T_LIFT0, t);            // v0.17.2: slow push-in during the grab
+    dist = THREE.MathUtils.lerp(dist, 5.4, chompCam);   // v0.17.2: far enough that the whole head and jaw stay in frame
     // early (grab): camera more in front and lower-mid, so the other front leg doesn't hide the grabbing hand
     const frontK = 1 - sm(1.6, 2.8, t);
     const cp = focus.clone().addScaledVector(fwd, dist * (.42 + .5 * frontK)).addScaledVector(right, sideSign * dist * (.9 - .35 * frontK));
     // chomp close-up: in front of the snout, a bit to the palm side, slightly low -> dramatic low angle on the jaws
     if (chompCam > 0) {
       const cc = focus.clone().addScaledVector(fwd, dist * 1.0).addScaledVector(right, sideSign * dist * .38);
-      cc.y = focus.y - .9;
+      cc.y = focus.y - .3;
       cp.lerp(cc, chompCam);
     }
     cp.y = Math.max(.8, focus.y - .4);
     if (this.inside) { // stay inside the clean room
       cp.x = THREE.MathUtils.clamp(cp.x, 6000 - 10.4, 6000 + 10.4); cp.z = THREE.MathUtils.clamp(cp.z, -13.2, 13.2); cp.y = Math.min(cp.y, 7.6);
     }
-    const shake = .025 + .05 * (chompWin ? 1 : 0);
-    cp.x += (Math.random() - .5) * shake; cp.y += (Math.random() - .5) * shake;
+    // v0.17.2: smooth handheld drift (sums of slow sines, no per-frame random jitter), stronger on the chomps
+    const amp = .02 + .06 * (chompWin ? 1 : 0) + .03 * sm(T_GULP, T_GULP + .3, t) * (1 - sm(T_FADE, T_END, t));
+    cp.x += amp * (Math.sin(t * 2.3) * .6 + Math.sin(t * 5.1 + 1.7) * .4);
+    cp.y += amp * (Math.sin(t * 1.9 + .8) * .6 + Math.sin(t * 4.3 + 2.9) * .4);
     cam.position.copy(cp); cam.lookAt(focus);
-    cam.rotation.z += Math.sin(t * 1.3) * .015;
+    cam.rotation.z += Math.sin(t * 1.3) * .012 + (chompWin ? .008 * Math.sin(t * 3.7) : 0);
   },
 
   finishCutscene() {
