@@ -215,7 +215,10 @@ export const cutscene = {
     dist = THREE.MathUtils.lerp(dist, 5.4, chompCam);   // v0.17.2: far enough that the whole head and jaw stay in frame
     // early (grab): camera more in front and lower-mid, so the other front leg doesn't hide the grabbing hand
     const frontK = 1 - sm(1.6, 2.8, t);
-    const cp = focus.clone().addScaledVector(fwd, dist * (.42 + .5 * frontK)).addScaledVector(right, sideSign * dist * (.9 - .35 * frontK));
+    // v0.17.2: during the grab the camera is on the OTHER side, where the near front leg doesn't hide the explorer and the
+    // grabbing hand; it swings back to the palm side through the lift
+    const grabSide = THREE.MathUtils.lerp(-sideSign, sideSign, sm(1.9, 2.7, t));
+    const cp = focus.clone().addScaledVector(fwd, dist * (.42 + .5 * frontK)).addScaledVector(right, grabSide * dist * (.9 - .35 * frontK));
     // chomp close-up: in front of the snout, a bit to the palm side, slightly low -> dramatic low angle on the jaws
     if (chompCam > 0) {
       const cc = focus.clone().addScaledVector(fwd, dist * 1.0).addScaledVector(right, sideSign * dist * .38);
