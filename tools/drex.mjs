@@ -108,3 +108,5 @@ ok('cutscene: 3 chomps', ph.find(p => p.t === 5.4).chomps === 3, JSON.stringify(
 ok('cutscene: HUD hidden during the cutscene', ph.every(p => p.st !== 'cutscene' || p.hudHidden));
 const c2 = caught[3];
 ok('caught -> funny gulp line, wakes up at the medic tent, lab reset', c2.realm === 'world' && c2.st === 'idle' && Math.hypot(c2.hero[0] + 12, c2.hero[1] - 92.7) < 4 && (c2.narr === 'drex_gulp' || c2.last === 'drex_gulp'), JSON.stringify(c2));
+
+console.log('ERRORS:', errs.length ? [...new Set(errs)].join('\n') : 'none'); console.log(fails ? `${fails} FAILED` : 'ALL PASS'); await browser.close();
