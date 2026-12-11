@@ -28,7 +28,8 @@ const PED = { x: 0, z: 0.6 };                         // pedestal
 const EW = 14, ED = 11, EH = 7.2;                     // exterior building size
 const DREX_SCALE = .97;                              // v0.16.1: 7.96 m model -> ~7.7 m tall (round containment door opening top ~7.95 m, ceiling 8.6 m)
 const DREX_LAYER = 3;                                  // lights on this layer only touch the D-Rex                               // 7.8 m model -> ~6.2 m tall (fills the 7.8 m round door)
-const CHASE_SPD = 2.25, CHASE_SPD_OUT = 2.35;         // slow, limping; the explorer runs at 3.2
+const CHASE_SPD = 2.25, CHASE_SPD_OUT = 2.35;
+const DAWDLE_SPD = 4.6, DAWDLE_SPD_OUT = 4.8;   // v0.17.1: when the explorer stands still / dawdles, the D-Rex speeds up so it catches him in ~5 s         // slow, limping; the explorer runs at 3.2
 
 function canvasTex(w, h, draw) {
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d'); draw(c, w, h);
@@ -478,6 +479,14 @@ const drexlab = {
     d.root.visible = true; d.root.position.set(0, 0, -D / 2 - 6.5); d.root.rotation.y = 0; d.roar();
     this.ctx.Sfx.drexGroan('bellow'); this.drexSpeed = 0;
   },
+  // v0.17.1: blend from the dawdle speed (explorer standing still) down to the normal chase speed (explorer running)
+  chaseSpd(ctx, base, fast) {
+    const hs = ctx.hero.speed || 0;
+    const k = THREE.MathUtils.clamp((hs - .4) / 2.2, 0, 1);
+    const want = fast + (base - fast) * k;
+    this.spdNow = this.spdNow == null ? want : this.spdNow + (want - this.spdNow) * .08;
+    return this.spdNow;
+  },
   startChase() {
     const ctx = this.ctx; if (this.state === 'chase') return;
     this.state = 'chase'; this.chaseT = 0; this.caught = 0; this.groanT = 3;
@@ -738,12 +747,12 @@ const drexlab = {
         if (d.z > -D / 2 + 3.6) this.startChase();
       } else {
         const hx = p.x - X0, hz = p.z - Z0;
-        spd = this.moveDrex(dt, hx, hz, CHASE_SPD, ctx); this.avoidInside(d ? this.drexIn : null);
+        spd = this.moveDrex(dt, hx, hz, this.chaseSpd(ctx, CHASE_SPD, DAWDLE_SPD), ctx); this.avoidInside(d ? this.drexIn : null);
       }
     }
     if (this.state === 'chase' && !this.inside && ctx.realm === 'world' && this.drexOut && this.drexOut.root.visible) {
       if (this.outDelay > 0) this.outDelay -= dt;
-      else spd = this.moveDrex(dt, p.x, p.z, CHASE_SPD_OUT, ctx);
+      else spd = this.moveDrex(dt, p.x, p.z, this.chaseSpd(ctx, CHASE_SPD_OUT, DAWDLE_SPD_OUT), ctx);
     }
     if (this.state === 'chase') {
       this.chaseT += dt; this.groanT -= dt;
