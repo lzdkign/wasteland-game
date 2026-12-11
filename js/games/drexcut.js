@@ -5,6 +5,9 @@
 import * as THREE from 'three';
 
 const T_END = 6.4;
+// v0.17.1 palm point in the hand-bone local frame (found by placing marker spheres on the claw) and explorer waist height
+const PALM_LOCAL = [0.1, 1.05, -1.0];
+const WAIST_H = .75;
 const sm = (a, b, t) => { const k = THREE.MathUtils.clamp((t - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4();
@@ -74,7 +77,7 @@ export const cutscene = {
     const fr = hero.fig.root;
     d.root.updateMatrixWorld(true);
     const hR = B0(d, 'handR'), toH = hp.clone().sub(d.root.getWorldPosition(new THREE.Vector3())); toH.y = 0; toH.normalize();
-    const sd = new THREE.Vector3(toH.z, 0, -toH.x); const camSide = hR.clone().sub(d.root.getWorldPosition(new THREE.Vector3())).dot(sd) >= 0 ? 1 : -1;
+    const sd = new THREE.Vector3(toH.z, 0, -toH.x); const camSide = -(hR.clone().sub(d.root.getWorldPosition(new THREE.Vector3())).dot(sd) >= 0 ? 1 : -1);   // v0.17.1: palm side of the grabbing hand
     this.cut = { camSide, heroParent: fr.parent, heroPos0: hp, d, side: 'R', grabbed: false, hidden: false, chomps: 0, gulped: false, faded: false, done: false, heroScale: fr.scale.clone() };
     this.cutSkip = () => { if (this.state === 'cutscene') this.cutT = Math.max(this.cutT, 5.7); };
     if (!this._cutTap) { this._cutTap = true; window.addEventListener('pointerdown', () => { if (this.state === 'cutscene' && this.cutT > .4) this.cutSkip(); }, true); }
@@ -113,20 +116,52 @@ export const cutscene = {
     d.rot('neck', new THREE.Vector3(1, 0, 0), dip * .25 - lift * .05);
     d.rot('head', new THREE.Vector3(1, 0, 0), dip * .2);
 
-    // jaw: opens wide, then chomps
-    let jaw = mouthOpen * 1.0;
-    const chompWin = t > 3.8 && t < 5.2;
-    if (chompWin) { const c = (t - 3.8) / 1.4 * 3; jaw = .55 * Math.max(0, Math.cos(c * Math.PI * 2)) ** .6; }
-    d.rot('jaw', new THREE.Vector3(1, 0, 0), -jaw * .62);
+    // jaw: opens wide, then chomps: wide open -> SNAP shut -> hold, 3 times, with a head shake on each snap
+    let jaw = mouthOpen * 1.2;
+    const chompWin = t > 3.8 && t < 5.3;
+    let snap = 0;
+    if (chompWin) {
+      const c = ((t - 3.8) / 1.5 * 3) % 1;          // 0..1 within one chomp
+      // open slowly (0 -> .55), snap shut (.55 -> .68), stay shut (.68 -> 1)
+      let open;
+      if (c < .55) open = sm(0, .55, c);
+      else if (c < .68) open = 1 - sm(.55, .68, c);
+      else open = 0;
+      jaw = 2.1 * open;
+      snap = (c >= .55 && c < .8) ? Math.sin((c - .55) / .25 * Math.PI) : 0;
+    }
+    if (snap > 0) {
+      const n = Math.floor((t - 3.8) / 0.5 * 3);
+      d.rot('head', new THREE.Vector3(0, 1, 0), snap * .22 * Math.sin(n * 2.1 + t * 30));
+      d.rot('head', new THREE.Vector3(0, 0, 1), snap * .12 * Math.sin(t * 37));
+      d.rot('neck', new THREE.Vector3(0, 1, 0), snap * .1 * Math.sin(t * 30));
+    }
+    // v0.17.1: + opens the jaw. The wide-open look (tested) needs ~2.6 rad in total, i.e. ~1.3 rad applied twice:
+    // applying it in two half steps keeps the quaternion on the intended side.
+    const jawA = jaw * .62;
+    d.rot('jaw', new THREE.Vector3(1, 0, 0), jawA);
+    d.rot('jaw', new THREE.Vector3(1, 0, 0), jawA);
 
     // ---- hero: follow the hand once grabbed, then disappear into the mouth ----
     if (t >= 1.3 && !C.grabbed) { C.grabbed = true; }
     if (C.grabbed && !C.hidden && hand) {
-      const hpos = hand.getWorldPosition(new THREE.Vector3());
-      const k = sm(1.3, 1.6, t);
-      const want = hpos.clone().add(new THREE.Vector3(0, -.9, 0)).addScaledVector(fwd, .25);
-      fr.position.lerpVectors(heroP, want, k);
-      hero.pos.copy(fr.position);
+      // v0.17.1: put the explorer IN the hand: his waist sits at a palm point in hand-bone local space, his body along
+      // world up but tilted with the hand, so the claws wrap around his waist. Blend in from where he stood.
+      hand.updateWorldMatrix(true, false);
+      const palm = new THREE.Vector3(...PALM_LOCAL).applyMatrix4(hand.matrixWorld);
+      const k = sm(1.25, 1.7, t);
+      const waist = palm;
+      // body axis: mostly world up, leaning with the hand's claw axis
+      const clawAxis = new THREE.Vector3(0, 1, 0).transformDirection(hand.matrixWorld);
+      const up = new THREE.Vector3(0, 1, 0).lerp(clawAxis.clone().multiplyScalar(Math.sign(clawAxis.y || 1)), .25).normalize();
+      const wantFeet = waist.clone().addScaledVector(up, -WAIST_H);
+      const feet = heroP.clone().lerp(wantFeet, k);
+      fr.position.copy(feet); hero.pos.copy(feet);
+      // orientation: align figure up with `up`, face toward the camera side
+      const qUp = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), up);
+      const faceYaw = new THREE.Quaternion().setFromAxisAngle(up, C.faceYaw || 0);
+      const target = faceYaw.multiply(qUp);
+      fr.quaternion.slerp(target, k);
     }
     if (t >= 3.55 && !C.hidden) { C.hidden = true; fr.visible = false; }
     // chomp sounds at each jaw close
@@ -148,12 +183,23 @@ export const cutscene = {
     const heroNow = fr.visible ? fr.position.clone().add(new THREE.Vector3(0, .9, 0)) : mouth.clone();
     const chest = headNow.clone().addScaledVector(fwd, -2.2).add(new THREE.Vector3(0, -1.2, 0));
     // focus moves from the explorer on the ground to the face as he is lifted
-    const early = heroNow.clone().lerp(chest, .45);
+    const early = (fr.visible ? fr.position.clone().add(new THREE.Vector3(0, .6, 0)) : heroNow).lerp(handNow, .5);
     const late = headNow.clone().addScaledVector(fwd, .6).add(new THREE.Vector3(0, -.5, 0));
     const focus = early.lerp(late, Math.max(lift, sm(3.0, 3.8, t)));
+    const chompCam = sm(3.6, 4.1, t);
+    if (chompCam > 0) focus.lerp(headNow.clone().addScaledVector(fwd, 1.3).add(new THREE.Vector3(0, -.7, 0)), chompCam);
     const sideSign = C.camSide || 1;
-    const dist = THREE.MathUtils.lerp(8.0, 5.6, Math.max(lift, sm(3.0, 3.8, t)));
-    const cp = focus.clone().addScaledVector(fwd, dist * .42).addScaledVector(right, sideSign * dist * .9);
+    let dist = THREE.MathUtils.lerp(8.0, 5.6, Math.max(lift, sm(3.0, 3.8, t)));
+    dist = THREE.MathUtils.lerp(dist, 4.0, chompCam);
+    // early (grab): camera more in front and lower-mid, so the other front leg doesn't hide the grabbing hand
+    const frontK = 1 - sm(1.6, 2.8, t);
+    const cp = focus.clone().addScaledVector(fwd, dist * (.42 + .5 * frontK)).addScaledVector(right, sideSign * dist * (.9 - .35 * frontK));
+    // chomp close-up: in front of the snout, a bit to the palm side, slightly low -> dramatic low angle on the jaws
+    if (chompCam > 0) {
+      const cc = focus.clone().addScaledVector(fwd, dist * 1.0).addScaledVector(right, sideSign * dist * .38);
+      cc.y = focus.y - .9;
+      cp.lerp(cc, chompCam);
+    }
     cp.y = Math.max(.8, focus.y - .4);
     if (this.inside) { // stay inside the clean room
       cp.x = THREE.MathUtils.clamp(cp.x, 6000 - 10.4, 6000 + 10.4); cp.z = THREE.MathUtils.clamp(cp.z, -13.2, 13.2); cp.y = Math.min(cp.y, 7.6);
@@ -167,7 +213,7 @@ export const cutscene = {
   finishCutscene() {
     const ctx = this.ctx, C = this.cut;
     const fr = ctx.hero.fig.root;
-    fr.visible = true; if (C && C.heroScale) fr.scale.copy(C.heroScale);
+    fr.visible = true; if (C && C.heroScale) fr.scale.copy(C.heroScale); fr.quaternion.identity();
     const d = C && C.d; if (d && d.B.neck) d.B.neck.scale.set(1, 1, 1);
     if (this.inside) this.leaveRealm(true);
     const m = ctx.area.medic; ctx.place(m.x, m.z + 2.2, Math.PI);
